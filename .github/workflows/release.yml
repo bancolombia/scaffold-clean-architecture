@@ -10,9 +10,7 @@ jobs:
   semantic-release:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
     permissions:
-      contents: write
-      issues: write
-      pull-requests: write
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - name: Harden Runner
