@@ -1,18 +1,19 @@
 name: "release-actions"
-# Run by hand once master is ready to release: semantic-release reads the commits since the
-# last tag and publishes the GitHub release, then the plugin is published with that version
+# Run by hand on master to make a release: semantic-release reads the commits since the last tag
+# and publishes the GitHub release. Publishing a release, by semantic-release or by hand, publishes
+# the plugin with the version of its tag
 on:
   workflow_dispatch:
+  release:
+    types: [ published ]
 jobs:
   semantic-release:
-    if: github.ref == 'refs/heads/master'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
     permissions:
       contents: write
       issues: write
       pull-requests: write
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.semantic_release.outputs.version }}
     steps:
       - name: Harden Runner
         uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
@@ -34,18 +35,13 @@ jobs:
           node-version-file: '.nvmrc'
       - name: Set up Semantic Release
         run: npm ci --ignore-scripts
-      # successCmd in .releaserc writes the version to the step output only when a release is made
       - name: Semantic Release
-        id: semantic_release
         run: npx semantic-release
         env:
           GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
 
   release:
-    needs: semantic-release
-    if: needs.semantic-release.outputs.version != ''
-    env:
-      RELEASE_VERSION: ${{ needs.semantic-release.outputs.version }}
+    if: github.event_name == 'release'
     permissions:
       contents: read
       issues: read
@@ -66,13 +62,14 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY_ADMIN_GITHUB }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: v${{ env.RELEASE_VERSION }}
           token: ${{ steps.generate_token.outputs.token }}
       - name: Set up JDK 17
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: 'temurin'
           java-version: 17
+      - name: Set env
+        run: echo "RELEASE_VERSION=${GITHUB_REF#refs/*/v}" >> $GITHUB_ENV
       - name: Upgrade Gradle.properties
         run: sed -i 's/version=.*/version=${{ env.RELEASE_VERSION }}/g' gradle.properties
       - name: Upgrade Constants.java
