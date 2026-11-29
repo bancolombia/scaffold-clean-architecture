@@ -7,7 +7,9 @@ jobs:
   semantic-release:
     if: github.ref == 'refs/heads/master'
     permissions:
-      contents: read
+      contents: write
+      issues: write
+      pull-requests: write
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.semantic_release.outputs.version }}
