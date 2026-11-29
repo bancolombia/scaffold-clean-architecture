@@ -316,5 +316,4 @@ swagger*.yaml
 
 .kiro
 
-# Release tooling (semantic-release)
 node_modules/
