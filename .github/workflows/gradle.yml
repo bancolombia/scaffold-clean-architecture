@@ -22,38 +22,13 @@ jobs:
         with:
           egress-policy: audit
 
-      - name: Generate a token of Github APP
-        id: generate_token
-        if: github.ref == 'refs/heads/master'
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ secrets.APP_ID_ADMIN_GITHUB }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY_ADMIN_GITHUB }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.ref == 'refs/heads/master'
-        with:
-          token: ${{ steps.generate_token.outputs.token }}
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: github.ref != 'refs/heads/master'
 
       - name: Verify Conventional Commits
         uses: amannn/action-semantic-pull-request@c5e23b7e584519ee15caa684cf60d056aa9f035f # v6.1.3
         if: github.event_name == 'pull_request' || github.event_name == 'pull_request_target'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Set up NodeJS
-        if: github.ref == 'refs/heads/master'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: '.nvmrc'
-      - name: Set up Semantic Release
-        if: github.ref == 'refs/heads/master'
-        run: npm ci --ignore-scripts
-      - name: Semantic Release
-        if: github.ref == 'refs/heads/master'
-        run: npx semantic-release
-        env:
-          GITHUB_TOKEN: ${{ steps.generate_token.outputs.token }}
       # The pinned google-java-format (1.28.0, see build.gradle) only runs on JDK 17, the JDK the
       # project is developed with, so the format is checked there and the build runs on JDK 25
       - name: Set up JDK 17
