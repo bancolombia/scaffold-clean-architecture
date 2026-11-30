@@ -90,7 +90,9 @@ jobs:
           push-branch: "master"
           commit-message: 'upgrade version to ${{ env.RELEASE_VERSION }} version [skip ci]'
           force-add: "true"
-          force-push: "true"
+          # Replays the version change on top of master: a force push would erase what was merged
+          # while the release ran
+          rebase: "true"
           files: CHANGELOG.md gradle.properties src/main/java/co/com/bancolombia/Constants.java
           name: Release Bot
           email: release-bot@bancolombia.com.co
