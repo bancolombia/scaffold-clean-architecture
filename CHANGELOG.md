@@ -1,5 +1,14 @@
 # Changelog
 
+## [v6.0.0](https://github.com/bancolombia/scaffold-clean-architecture/tree/v6.0.0) (2026-11-30)
+
+[Full Changelog](https://github.com/bancolombia/scaffold-clean-architecture/compare/v5.4.0...v6.0.0)
+
+**Merged pull requests:**
+
+- build\(deps\): bump amannn/action-semantic-pull-request from 6.1.3 to 6.1.4 [\#1113](https://github.com/bancolombia/scaffold-clean-architecture/pull/1113) ([dependabot[bot]](https://github.com/apps/dependabot))
+- chore: explicit lookup results for external operations [\#1107](https://github.com/bancolombia/scaffold-clean-architecture/pull/1107) ([luisgomez29](https://github.com/luisgomez29))
+
 ## [v5.4.0](https://github.com/bancolombia/scaffold-clean-architecture/tree/v5.4.0) (2026-11-26)
 
 [Full Changelog](https://github.com/bancolombia/scaffold-clean-architecture/compare/v5.3.0...v5.4.0)
@@ -16,7 +25,7 @@
 - docs\(security\): update the maintainers contact email [\#1102](https://github.com/bancolombia/scaffold-clean-architecture/pull/1102) ([luisgomez29](https://github.com/luisgomez29))
 - ci: fix sonar and docs deploy on master and remove the Codecov upload [\#1101](https://github.com/bancolombia/scaffold-clean-architecture/pull/1101) ([luisgomez29](https://github.com/luisgomez29))
 - chore: remove orphan mcp-client templates [\#1100](https://github.com/bancolombia/scaffold-clean-architecture/pull/1100) ([lyn1dev](https://github.com/lyn1dev))
-- feat: Add gRPC Client Consumer Driven Adapter [\#1030](https://github.com/bancolombia/scaffold-clean-architecture/pull/1030) ([Daniel7R](https://github.com/Daniel7R))
+- feat: add gRPC client consumer driven adapter for imperative projects [\#1030](https://github.com/bancolombia/scaffold-clean-architecture/pull/1030) ([Daniel7R](https://github.com/Daniel7R))
 
 ## [v5.3.0](https://github.com/bancolombia/scaffold-clean-architecture/tree/v5.3.0) (2026-11-24)
 
