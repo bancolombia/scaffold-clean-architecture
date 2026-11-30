@@ -1,13 +1,7 @@
 {
   "branches": ["master"],
    "plugins": [
-      ["@semantic-release/commit-analyzer",
-       {
-        "releaseRules": [
-          { "type": "chore", "subject": "explicit lookup results for external operations*", "release": false }
-        ]
-      }
-      ],
+      "@semantic-release/commit-analyzer",
       "@semantic-release/release-notes-generator",
       ["@semantic-release/exec",
        {
