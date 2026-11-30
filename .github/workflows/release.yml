@@ -39,25 +39,41 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: |
-          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow gradle.yml --commit "$SHA" --event push --limit 1 --json status,conclusion --jq '.[0] // {} | "\(.status // "") \(.conclusion // "")"')
+          # Commits that skip CI, such as the release bot's version commit, have no gradle.yml run:
+          # the release is judged on the nearest earlier commit that ran it
+          skips_ci() {
+            grep -qiE '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]|^skip-checks: ?true$' <<< "$1"
+          }
+          sha=$SHA
+          for _ in $(seq 20); do
+            message=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq .commit.message)
+            skips_ci "$message" || break
+            sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$sha" --jq '.parents[0].sha // ""')
+            if [ -z "$sha" ]; then
+              echo "::error::No commit before $SHA ran gradle.yml"
+              exit 1
+            fi
+          done
+          if skips_ci "$message"; then
+            echo "::error::The last 20 commits before $SHA skip CI"
+            exit 1
+          fi
+          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow gradle.yml --branch master --commit "$sha" --event push --limit 1 --json status,conclusion --jq '.[0] // {} | "\(.status // "") \(.conclusion // "")"')
           status=${run% *}
           conclusion=${run#* }
-          if [ -n "$status" ] && [ "$status" != "completed" ]; then
-            echo "::error::gradle.yml is still running on $SHA ($status); start the release once it has passed"
+          if [ -z "$status" ]; then
+            echo "::error::gradle.yml has not run on $sha"
             exit 1
           fi
-          if [ -z "$status" ]; then
-            message=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq .commit.message)
-            case "$message" in *"[skip ci]"*) exit 0 ;; esac
+          if [ "$status" != "completed" ]; then
+            echo "::error::gradle.yml is still running on $sha ($status); start the release once it has passed"
+            exit 1
           fi
           if [ "$conclusion" != "success" ]; then
-            if [ -z "$status" ]; then
-              echo "::error::gradle.yml has not run on $SHA"
-            else
-              echo "::error::gradle.yml did not pass on $SHA (conclusion: $conclusion)"
-            fi
+            echo "::error::gradle.yml did not pass on $sha (conclusion: $conclusion)"
             exit 1
           fi
+          echo "gradle.yml passed on $sha"
       - name: Generate a token of Github APP
         id: generate_token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
