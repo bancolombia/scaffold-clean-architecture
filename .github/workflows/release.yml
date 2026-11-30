@@ -22,6 +22,11 @@ jobs:
       actions: read
     runs-on: ubuntu-latest
     steps:
+      - name: Harden Runner
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
+        with:
+          egress-policy: audit
+
       - name: Check the branch
         if: github.ref != 'refs/heads/master'
         env:
@@ -34,20 +39,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: |
-          conclusion=$(gh run list -R "$GITHUB_REPOSITORY" --workflow gradle.yml --commit "$SHA" --event push --limit 1 --json conclusion --jq '.[0].conclusion // ""')
-          if [ -z "$conclusion" ]; then
+          run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow gradle.yml --commit "$SHA" --event push --limit 1 --json status,conclusion --jq '.[0] // {} | "\(.status // "") \(.conclusion // "")"')
+          status=${run% *}
+          conclusion=${run#* }
+          if [ -n "$status" ] && [ "$status" != "completed" ]; then
+            echo "::error::gradle.yml is still running on $SHA ($status); start the release once it has passed"
+            exit 1
+          fi
+          if [ -z "$status" ]; then
             message=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq .commit.message)
             case "$message" in *"[skip ci]"*) exit 0 ;; esac
           fi
           if [ "$conclusion" != "success" ]; then
-            echo "::error::gradle.yml has not passed on $SHA (conclusion: ${conclusion:-none})"
+            if [ -z "$status" ]; then
+              echo "::error::gradle.yml has not run on $SHA"
+            else
+              echo "::error::gradle.yml did not pass on $SHA (conclusion: $conclusion)"
+            fi
             exit 1
           fi
-      - name: Harden Runner
-        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
-        with:
-          egress-policy: audit
-
       - name: Generate a token of Github APP
         id: generate_token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
