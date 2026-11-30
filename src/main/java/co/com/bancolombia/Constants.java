@@ -19,7 +19,7 @@ public final class Constants {
   public static final String REACTIVE_COMMONS_VERSION = "7.9.0";
   public static final String REACTIVE_COMMONS_MAPPER_VERSION = "0.1.0";
   public static final String BLOCK_HOUND_VERSION = "1.0.19.RELEASE";
-  public static final String AWS_BOM_VERSION = "2.59.10";
+  public static final String AWS_BOM_VERSION = "2.59.13";
   public static final String COMMONS_JMS_VERSION = "3.1.6";
   public static final String ARCH_UNIT_VERSION = "1.5.1";
   public static final String OKHTTP_VERSION = "5.5.1";
@@ -55,9 +55,9 @@ public final class Constants {
   public static final String GRADLE_PROTOBUF_VERSION = "0.10.1";
 
   // Custom
-  public static final String GRADLE_WRAPPER_VERSION = "9.9.2";
+  public static final String GRADLE_WRAPPER_VERSION = "9.9.3";
   public static final String GRADLE_WRAPPER_SHA256 =
-      "971fcd7150ca4ba04852c0b2ca0d2d0ab9468e14b03473eab19528809914c76b";
+      "4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b";
 
   @NoArgsConstructor(access = AccessLevel.PRIVATE)
   public static class MainFiles {
