@@ -1,5 +1,23 @@
 # Changelog
 
+## [v5.5.0](https://github.com/bancolombia/scaffold-clean-architecture/tree/v5.5.0) (2026-11-30)
+
+[Full Changelog](https://github.com/bancolombia/scaffold-clean-architecture/compare/v4.7.9...v5.5.0)
+
+**Merged pull requests:**
+
+- ci: queue concurrent releases, fail on other branches and add a dry-run input [\#1116](https://github.com/bancolombia/scaffold-clean-architecture/pull/1116) ([luisgomez29](https://github.com/luisgomez29))
+- chore: restore \#1112, \#1111 and \#1110 on master and stop force pushing it [\#1115](https://github.com/bancolombia/scaffold-clean-architecture/pull/1115) ([luisgomez29](https://github.com/luisgomez29))
+- fix\(deps\): update dependencies [\#1114](https://github.com/bancolombia/scaffold-clean-architecture/pull/1114) ([app-toolkit-opensource-innersource[bot]](https://github.com/apps/app-toolkit-opensource-innersource))
+- build\(deps\): bump amannn/action-semantic-pull-request from 6.1.3 to 6.1.4 [\#1113](https://github.com/bancolombia/scaffold-clean-architecture/pull/1113) ([dependabot[bot]](https://github.com/apps/dependabot))
+- fix: rest clients for Spring Boot 4 \(webclient and restclient starters, Resilience4j\) [\#1108](https://github.com/bancolombia/scaffold-clean-architecture/pull/1108) ([luisgomez29](https://github.com/luisgomez29))
+- chore: explicit lookup results for external operations [\#1107](https://github.com/bancolombia/scaffold-clean-architecture/pull/1107) ([luisgomez29](https://github.com/luisgomez29))
+- feat: generate the OpenTelemetry agent next to the application jar in build/libs [\#1106](https://github.com/bancolombia/scaffold-clean-architecture/pull/1106) ([luisgomez29](https://github.com/luisgomez29))
+
+## [v4.7.9](https://github.com/bancolombia/scaffold-clean-architecture/tree/v4.7.9) (2026-11-30)
+
+[Full Changelog](https://github.com/bancolombia/scaffold-clean-architecture/compare/v5.4.0...v4.7.9)
+
 ## [v5.4.0](https://github.com/bancolombia/scaffold-clean-architecture/tree/v5.4.0) (2026-11-26)
 
 [Full Changelog](https://github.com/bancolombia/scaffold-clean-architecture/compare/v5.3.0...v5.4.0)
@@ -16,7 +34,7 @@
 - docs\(security\): update the maintainers contact email [\#1102](https://github.com/bancolombia/scaffold-clean-architecture/pull/1102) ([luisgomez29](https://github.com/luisgomez29))
 - ci: fix sonar and docs deploy on master and remove the Codecov upload [\#1101](https://github.com/bancolombia/scaffold-clean-architecture/pull/1101) ([luisgomez29](https://github.com/luisgomez29))
 - chore: remove orphan mcp-client templates [\#1100](https://github.com/bancolombia/scaffold-clean-architecture/pull/1100) ([lyn1dev](https://github.com/lyn1dev))
-- feat: Add gRPC Client Consumer Driven Adapter [\#1030](https://github.com/bancolombia/scaffold-clean-architecture/pull/1030) ([Daniel7R](https://github.com/Daniel7R))
+- feat: add gRPC client consumer driven adapter for imperative projects [\#1030](https://github.com/bancolombia/scaffold-clean-architecture/pull/1030) ([Daniel7R](https://github.com/Daniel7R))
 
 ## [v5.3.0](https://github.com/bancolombia/scaffold-clean-architecture/tree/v5.3.0) (2026-11-24)
 
