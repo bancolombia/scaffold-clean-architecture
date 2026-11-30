@@ -46,7 +46,7 @@ public final class Constants {
 
   // Gradle plugins
   public static final String PLUGIN_ID = "co.com.bancolombia.cleanArchitecture";
-  public static final String PLUGIN_VERSION = "6.0.0";
+  public static final String PLUGIN_VERSION = "5.4.0";
   public static final String JACOCO_VERSION = "0.8.16";
   public static final String SONAR_VERSION = "7.6.0.18749";
   public static final String COBERTURA_VERSION = "4.0.0";
