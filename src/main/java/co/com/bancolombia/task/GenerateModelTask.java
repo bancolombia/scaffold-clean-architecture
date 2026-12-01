@@ -1,6 +1,6 @@
 package co.com.bancolombia.task;
 
-import co.com.bancolombia.exceptions.ParamNotFoundException;
+import co.com.bancolombia.exceptions.CleanException;
 import co.com.bancolombia.factory.validations.architecture.ArchitectureValidation;
 import co.com.bancolombia.task.annotations.CATask;
 import co.com.bancolombia.utils.Utils;
@@ -74,7 +74,7 @@ public class GenerateModelTask extends AbstractCleanArchitectureDefaultTask {
   }
 
   @Override
-  protected void doExecute() throws IOException, ParamNotFoundException {
+  protected void doExecute() throws IOException, CleanException {
     boolean hasName = isSet(name);
     boolean hasSpec = isSet(fromOpenApi);
 

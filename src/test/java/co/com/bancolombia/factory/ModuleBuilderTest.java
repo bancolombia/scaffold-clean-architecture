@@ -19,6 +19,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import co.com.bancolombia.exceptions.CleanException;
+import co.com.bancolombia.exceptions.ValidationException;
 import co.com.bancolombia.models.Release;
 import co.com.bancolombia.task.GenerateStructureTask;
 import co.com.bancolombia.utils.FileUtils;
@@ -161,5 +162,14 @@ class ModuleBuilderTest {
     builder.getLatestRelease();
     // Assert
     verify(styledTextOutput, never()).append("gradle u");
+  }
+
+  @Test
+  void shouldRejectTemplatePathsOutsideTheProject() {
+    builder.addParam("modelName", "../".repeat(30) + "outside-model");
+    builder.addParam("modelClassName", "Outside");
+    ValidationException exception =
+        assertThrows(ValidationException.class, () -> builder.setupFromTemplate("model"));
+    assertTrue(exception.getMessage().contains("outside the project directory"));
   }
 }

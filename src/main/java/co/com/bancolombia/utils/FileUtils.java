@@ -20,6 +20,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -53,6 +54,16 @@ public class FileUtils {
       return file;
     }
     return new File(projectDir, filePath);
+  }
+
+  public static boolean isInsideDir(File dir, String filePath) {
+    try {
+      Path base = dir.getCanonicalFile().toPath();
+      Path target = resolveFile(dir, filePath).getCanonicalFile().toPath();
+      return target.startsWith(base);
+    } catch (IOException | InvalidPathException e) {
+      return false;
+    }
   }
 
   public static void writeString(Project project, String filePath, String content)

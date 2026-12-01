@@ -31,6 +31,7 @@ import java.util.zip.ZipOutputStream;
 import org.gradle.api.Project;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -405,5 +406,33 @@ public class FileUtilsTest {
 
     assertEquals("canción\nañó", FileUtils.readFileAsString(utf8.toFile(), null));
     assertEquals("canción\nañó", FileUtils.readFileAsString(iso.toFile(), null));
+  }
+
+  @ParameterizedTest
+  @MethodSource("pathsToCheck")
+  void shouldCheckIfPathIsInsideDir(String path, boolean expected, @TempDir File dir) {
+    assertEquals(expected, FileUtils.isInsideDir(dir, path));
+  }
+
+  @Test
+  void shouldAcceptPathsInsideTheFilesystemRoot() {
+    File root = new File(File.separator).getAbsoluteFile();
+    assertTrue(FileUtils.isInsideDir(root, "a/b/C.java"));
+    assertFalse(FileUtils.isInsideDir(root.toPath().resolve("a").toFile(), "../b"));
+  }
+
+  private static Stream<Arguments> pathsToCheck() {
+    String outsideAbsolute = new File(System.getProperty("java.io.tmpdir")).getAbsolutePath();
+    return Stream.of(
+        arguments("a/b/C.java", true),
+        arguments("./a/b", true),
+        arguments("a/../b", true),
+        arguments(".", true),
+        arguments("..", false),
+        arguments("../../x", false),
+        arguments("a/../../x", false),
+        arguments("a/b/../../../x/C.java", false),
+        arguments(outsideAbsolute, false),
+        arguments("a\u0000b", false));
   }
 }

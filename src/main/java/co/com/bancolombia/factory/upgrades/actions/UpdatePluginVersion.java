@@ -9,6 +9,7 @@ import co.com.bancolombia.factory.upgrades.UpgradeAction;
 import co.com.bancolombia.models.Release;
 import co.com.bancolombia.utils.Utils;
 import java.io.IOException;
+import java.util.regex.Matcher;
 import lombok.SneakyThrows;
 import org.gradle.api.logging.Logger;
 
@@ -46,12 +47,13 @@ public class UpdatePluginVersion implements UpgradeAction {
     }
     logger.lifecycle("Updating the plugin ");
 
+    String version = Matcher.quoteReplacement(lastRelease);
     builder.updateExpression(
-        GRADLE_PROPERTIES, "(systemProp\\.version\\s?=\\s?).+", "$1" + lastRelease);
+        GRADLE_PROPERTIES, "(systemProp\\.version\\s?=\\s?).+", "$1" + version);
     builder.updateExpression(
         SETTINGS_GRADLE,
         "(id\\s+['\"]co\\.com\\.bancolombia\\.cleanArchitecture\\.settings['\"]\\s+version\\s+)(['\"])[^'\"]+\\2",
-        "$1$2" + lastRelease + "$2");
+        "$1$2" + version + "$2");
     logger.lifecycle("Plugin updated");
     return true;
   }

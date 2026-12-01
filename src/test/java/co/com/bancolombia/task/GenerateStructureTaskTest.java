@@ -157,6 +157,14 @@ class GenerateStructureTaskTest {
   }
 
   @Test
+  void shouldThrowExceptionForNonNumericJavaVersion() {
+    IllegalArgumentException exception =
+        assertThrows(IllegalArgumentException.class, () -> task.setJavaVersion("abc"));
+    assertTrue(exception.getMessage().contains("Unsupported Java version: abc"));
+    assertTrue(exception.getMessage().contains("Supported versions"));
+  }
+
+  @Test
   void shouldThrowExceptionForInvalidJavaVersion() {
     // Arrange
     String invalidVersion = "19";
