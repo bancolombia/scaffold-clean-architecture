@@ -171,16 +171,6 @@ public class RootQualityConventions {
       return;
     }
 
-    String modules =
-        project.getSubprojects().stream()
-            .map(
-                subproject ->
-                    project
-                        .getProjectDir()
-                        .toPath()
-                        .relativize(subproject.getProjectDir().toPath()))
-            .map(path -> path.toString().replace('\\', '/'))
-            .collect(Collectors.joining(","));
     String moduleBuildGradleSources =
         project.getSubprojects().stream()
             .map(
@@ -197,7 +187,6 @@ public class RootQualityConventions {
         sonarExtension,
         sonarProperties -> {
           setSonarProperty(project, sonarProperties, "sonar.sourceEncoding", "UTF-8");
-          setSonarProperty(project, sonarProperties, "sonar.modules", modules);
           setSonarProperty(
               project,
               sonarProperties,
@@ -231,8 +220,6 @@ public class RootQualityConventions {
 
   private void invokeSonarProperties(
       Project project, Object sonarExtension, Action<Object> action) {
-    // Look up properties(Action) by its exact signature: Gradle also decorates the extension
-    // with a properties(Closure) overload, which rejects the action
     try {
       sonarExtension
           .getClass()

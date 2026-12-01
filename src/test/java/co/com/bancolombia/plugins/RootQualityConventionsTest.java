@@ -29,5 +29,6 @@ class RootQualityConventionsTest {
     assertEquals(
         "**/MainApplication.java,**/**.bin,**/deployment/**", properties.get("sonar.exclusions"));
     assertEquals("UTF-8", properties.get("sonar.sourceEncoding"));
+    assertEquals(":app-service", properties.get("sonar.modules"));
   }
 }
