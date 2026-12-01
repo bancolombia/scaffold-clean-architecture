@@ -1,5 +1,7 @@
 package co.com.bancolombia.utils;
 
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.Timeout;
 import co.com.bancolombia.models.DependencyRelease;
 import co.com.bancolombia.Constants;
 import co.com.bancolombia.exceptions.CleanException;
@@ -453,5 +455,48 @@ class UtilsTest {
         A,
         BC,
         D
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"a/{{x", "{{", "a/{{}}", "a/{{x/b}"})
+    void shouldThrowParamNotFoundWhenPlaceholderIsMalformed(String path) {
+        Map<String, Object> params = Map.of("x", "value");
+        assertThrows(ParamNotFoundException.class, () -> Utils.fillPath(path, params));
+    }
+
+    @Test
+    void shouldThrowParamNotFoundWhenValueIsNull() {
+        Map<String, Object> params = new HashMap<>();
+        params.put("x", null);
+        assertThrows(ParamNotFoundException.class, () -> Utils.fillPath("a/{{x}}", params));
+    }
+
+    @Test
+    void shouldKeepTextWithoutPlaceholders() throws ParamNotFoundException {
+        assertEquals("a/}}/b", Utils.fillPath("a/}}/b", Map.of()));
+        assertEquals("a/}}value", Utils.fillPath("a/}}{{x}}", Map.of("x", "value")));
+    }
+
+    @Test
+    @Timeout(2)
+    void shouldNotFillPlaceholdersInsideValues() throws ParamNotFoundException {
+        Map<String, Object> params = Map.of("name", "{{name}}", "other", "{{name}}");
+        assertEquals("a/{{name}}/{{name}}", Utils.fillPath("a/{{name}}/{{other}}", params));
+    }
+
+    @Test
+    @Timeout(2)
+    void shouldReplaceGroupWhenReplacementStillMatches() {
+        assertEquals("aXb aXb", Utils.replaceGroup("a1b a2b", "a(\\w)b", "X", 1));
+        assertEquals("ab", Utils.replaceGroup("ab", "a(\\w)b", "Y", 1));
+        assertEquals("aYb", Utils.replaceGroup("aYb", "a(\\w)b", "Y", 1));
+    }
+
+    @Test
+    void shouldReturnEmptyWhenCapitalizingEmptyText() {
+        assertEquals("", Utils.capitalize(""));
+        assertEquals("", Utils.decapitalize(""));
+        assertNull(Utils.capitalize(null));
+        assertNull(Utils.decapitalize(null));
     }
 }

@@ -71,7 +71,7 @@ public class GenerateStructureTask extends AbstractCleanArchitectureDefaultTask 
 
   @Option(option = "java-version", description = "Set Java version")
   public void setJavaVersion(String version) {
-    this.javaVersion = JavaVersion.validateVersion(Integer.parseInt(version));
+    this.javaVersion = JavaVersion.validateVersion(version);
   }
 
   @Option(option = "example", description = "Generate locally for example")
@@ -153,21 +153,31 @@ public class GenerateStructureTask extends AbstractCleanArchitectureDefaultTask 
 
     private final int number;
 
+    public static int validateVersion(String version) {
+      try {
+        return validateVersion(Integer.parseInt(version.trim()));
+      } catch (NumberFormatException e) {
+        throw unsupportedVersion(version);
+      }
+    }
+
     public static int validateVersion(int version) {
       return Arrays.stream(values())
           .filter(v -> v.number == version)
           .findFirst()
           .map(JavaVersion::getNumber)
-          .orElseThrow(
-              () ->
-                  new IllegalArgumentException(
-                      "Unsupported Java version: "
-                          + version
-                          + ". Supported versions: "
-                          + Arrays.stream(values())
-                              .map(v -> String.valueOf(v.number))
-                              .reduce((a, b) -> a + ", " + b)
-                              .orElse("")));
+          .orElseThrow(() -> unsupportedVersion(String.valueOf(version)));
+    }
+
+    private static IllegalArgumentException unsupportedVersion(String version) {
+      return new IllegalArgumentException(
+          "Unsupported Java version: "
+              + version
+              + ". Supported versions: "
+              + Arrays.stream(values())
+                  .map(v -> String.valueOf(v.number))
+                  .reduce((a, b) -> a + ", " + b)
+                  .orElse(""));
     }
   }
 }

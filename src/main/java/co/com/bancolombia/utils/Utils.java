@@ -34,12 +34,18 @@ public class Utils {
       "\ninclude ':module'\nproject(':module').projectDir = file('./baseDir/module')";
 
   public static String capitalize(String data) {
+    if (data == null || data.isEmpty()) {
+      return data;
+    }
     char[] c = data.toCharArray();
     c[0] = Character.toUpperCase(c[0]);
     return new String(c);
   }
 
   public static String decapitalize(String data) {
+    if (data == null || data.isEmpty()) {
+      return data;
+    }
     char[] c = data.toCharArray();
     c[0] = Character.toLowerCase(c[0]);
     return new String(c);
@@ -55,16 +61,25 @@ public class Utils {
 
   public static String fillPath(String path, Map<String, Object> params)
       throws ParamNotFoundException {
-    while (path.contains(PARAM_START)) {
-      String key =
-          path.substring(path.indexOf(PARAM_START) + PARAM_LENGTH, path.indexOf(PARAM_END));
-      if (params.containsKey(key)) {
-        path = path.replace(PARAM_START + key + PARAM_END, params.get(key).toString());
-      } else {
+    StringBuilder result = new StringBuilder(path.length());
+    int position = 0;
+    int start = path.indexOf(PARAM_START);
+    while (start != -1) {
+      int end = path.indexOf(PARAM_END, start + PARAM_LENGTH);
+      if (end == -1) {
+        throw new ParamNotFoundException(path.substring(start));
+      }
+      String key = path.substring(start + PARAM_LENGTH, end);
+      Object value = params.get(key);
+      if (value == null) {
         throw new ParamNotFoundException(key);
       }
+      // Values are copied as they are: a value that contains a placeholder is not filled again
+      result.append(path, position, start).append(value);
+      position = end + PARAM_LENGTH;
+      start = path.indexOf(PARAM_START, position);
     }
-    return path;
+    return result.append(path, position, path.length()).toString();
   }
 
   public static String extractDir(String path) {
@@ -188,15 +203,17 @@ public class Utils {
 
   public static String replaceGroup(
       final String source, final String regex, final String replacement, final int group) {
-    Pattern pattern = Pattern.compile(regex);
-    String result = source;
-    Matcher m = pattern.matcher(result);
+    Matcher m = Pattern.compile(regex).matcher(source);
+    StringBuilder result = new StringBuilder(source.length());
+    int position = 0;
     while (m.find()) {
-      result =
-          new StringBuilder(result).replace(m.start(group), m.end(group), replacement).toString();
-      m = pattern.matcher(result);
+      if (m.start(group) == -1) {
+        continue;
+      }
+      result.append(source, position, m.start(group)).append(replacement);
+      position = m.end(group);
     }
-    return result;
+    return result.append(source, position, source.length()).toString();
   }
 
   public static Set<String> findExpressions(String content, String regex) {

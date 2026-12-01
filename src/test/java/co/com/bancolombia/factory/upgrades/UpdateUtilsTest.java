@@ -135,4 +135,23 @@ class UpdateUtilsTest {
     assertTrue(UpdateUtils.oneOfAll(false, false, true));
     assertFalse(UpdateUtils.oneOfAll(false, false, false));
   }
+
+  @Test
+  void shouldUpdateVersionsLiterally() throws IOException {
+    String file = "gradle.properties";
+    builder.addFile(file, "my.version='1.0'\nmyXversion='2.0'\n");
+    boolean applied = UpdateUtils.updateVersions(builder, file, "my.version", "3.0-$1\\x");
+    assertTrue(applied);
+    verify(builder).addFile(file, "my.version='3.0-$1\\x'\nmyXversion='2.0'\n");
+  }
+
+  @Test
+  void shouldUpdateConfigurationLiterally() throws IOException {
+    String file = "build.gradle";
+    builder.addFile(file, "compile.only 'a:b:1'\ncompileXonly 'c:d:1'\n");
+    boolean applied =
+        UpdateUtils.updateConfiguration(builder, file, "compile.only", "compileOnly$1");
+    assertTrue(applied);
+    verify(builder).addFile(file, "compileOnly$1 'a:b:1'\ncompileXonly 'c:d:1'\n");
+  }
 }

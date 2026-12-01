@@ -5,7 +5,6 @@ import static org.gradle.internal.logging.text.StyledTextOutput.Style.*;
 
 import co.com.bancolombia.Constants;
 import co.com.bancolombia.exceptions.CleanException;
-import co.com.bancolombia.exceptions.ParamNotFoundException;
 import co.com.bancolombia.exceptions.ValidationException;
 import co.com.bancolombia.factory.adapters.DrivenAdapterSecrets;
 import co.com.bancolombia.factory.upgrades.UpdateUtils;
@@ -180,21 +179,32 @@ public class ModuleBuilder {
     getLatestRelease();
   }
 
-  public void setupFromTemplate(String resourceGroup) throws IOException, ParamNotFoundException {
+  public void setupFromTemplate(String resourceGroup) throws IOException, CleanException {
     TemplateDefinition definition =
         FileUtils.loadTemplateDefinition(
             resolver, mapper, resourceGroup, DEFINITION_FILES, TemplateDefinition.class);
 
     for (String folder : definition.getFolders()) {
-      addDir(Utils.fillPath(folder, params));
+      addDir(fillProjectPath(folder));
     }
     Map<String, String> projectFiles = new HashMap<>(definition.getFiles());
     for (Map.Entry<String, String> fileEntry : projectFiles.entrySet()) {
-      String path = Utils.fillPath(fileEntry.getValue(), params);
+      String path = fillProjectPath(fileEntry.getValue());
       String content = FileUtils.buildFromTemplate(fileEntry.getKey(), params, mustacheFactory);
       addDir(Utils.extractDir(path));
       addFile(path, content);
     }
+  }
+
+  private String fillProjectPath(String templatePath) throws CleanException {
+    String path = Utils.fillPath(templatePath, params);
+    if (!FileUtils.isInsideDir(projectDir, path)) {
+      throw new ValidationException(
+          "Invalid path '"
+              + path
+              + "': it resolves outside the project directory. Check the --name/--package values.");
+    }
+    return path;
   }
 
   public boolean updateExpression(String path, String regex, String value) throws IOException {

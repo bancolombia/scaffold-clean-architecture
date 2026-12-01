@@ -2,7 +2,6 @@ package co.com.bancolombia.factory.entrypoints;
 
 import co.com.bancolombia.VersioningStrategy;
 import co.com.bancolombia.exceptions.CleanException;
-import co.com.bancolombia.exceptions.ParamNotFoundException;
 import co.com.bancolombia.factory.ModuleBuilder;
 import co.com.bancolombia.factory.ModuleFactory;
 import co.com.bancolombia.factory.validations.ReactiveTypeValidation;
@@ -57,7 +56,7 @@ public class EntryPointWebflux implements ModuleFactory {
   }
 
   private static void setupTemplate(ModuleBuilder builder, VersioningStrategy versioningStrategy)
-      throws IOException, ParamNotFoundException {
+      throws IOException, CleanException {
     String templatePath = "entry-point/rest-webflux/router-functions";
 
     switch (versioningStrategy) {

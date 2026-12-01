@@ -3,6 +3,8 @@ package co.com.bancolombia.factory.upgrades;
 import co.com.bancolombia.exceptions.InvalidStateException;
 import co.com.bancolombia.factory.ModuleBuilder;
 import java.io.IOException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 
@@ -52,20 +54,24 @@ public class UpdateUtils {
 
   public static boolean updateVersions(
       ModuleBuilder builder, String file, String property, String version) throws IOException {
+    String quotedProperty = Pattern.quote(property);
+    String replacement = "$1'" + Matcher.quoteReplacement(version) + "'";
     boolean appliedA =
-        builder.updateExpression(file, "(" + property + "\\s?=\\s?)'.+'", "$1'" + version + "'");
+        builder.updateExpression(file, "(" + quotedProperty + "\\s?=\\s?)'.+'", replacement);
     boolean appliedB =
-        builder.updateExpression(file, "(" + property + "\\s?=\\s?)\".+\"", "$1'" + version + "'");
+        builder.updateExpression(file, "(" + quotedProperty + "\\s?=\\s?)\".+\"", replacement);
     return appliedA || appliedB;
   }
 
   public static boolean updateConfiguration(
       ModuleBuilder builder, String file, String configuration, String newConfiguration)
       throws IOException {
+    String quotedConfiguration = Pattern.quote(configuration);
+    String replacement = Matcher.quoteReplacement(newConfiguration);
     boolean appliedA =
-        builder.updateExpression(file, "(" + configuration + "\\s)", newConfiguration + " ");
+        builder.updateExpression(file, "(" + quotedConfiguration + "\\s)", replacement + " ");
     boolean appliedB =
-        builder.updateExpression(file, "(" + configuration + "\\()", newConfiguration + "(");
+        builder.updateExpression(file, "(" + quotedConfiguration + "\\()", replacement + "(");
     return appliedA || appliedB;
   }
 
