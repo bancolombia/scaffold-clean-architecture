@@ -1,5 +1,6 @@
 package co.com.bancolombia.plugins;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -237,6 +238,8 @@ public class RootQualityConventions {
           .getClass()
           .getMethod("properties", Action.class)
           .invoke(sonarExtension, action);
+    } catch (InvocationTargetException exception) {
+      project.getLogger().warn("Unable to configure sonar properties", exception.getCause());
     } catch (Exception exception) {
       project.getLogger().warn("Unable to configure sonar properties", exception);
     }
@@ -249,9 +252,7 @@ public class RootQualityConventions {
           .getMethod("property", String.class, Object.class)
           .invoke(sonarProperties, key, value);
     } catch (Exception exception) {
-      project
-          .getLogger()
-          .debug("Skipping sonar property {} due to {}", key, exception.getMessage());
+      project.getLogger().warn("Skipping sonar property {} due to {}", key, exception.toString());
     }
   }
 }
