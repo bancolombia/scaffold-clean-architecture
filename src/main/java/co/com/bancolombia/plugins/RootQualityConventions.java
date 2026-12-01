@@ -230,15 +230,15 @@ public class RootQualityConventions {
 
   private void invokeSonarProperties(
       Project project, Object sonarExtension, Action<Object> action) {
-    for (java.lang.reflect.Method method : sonarExtension.getClass().getMethods()) {
-      if ("properties".equals(method.getName()) && method.getParameterCount() == 1) {
-        try {
-          method.invoke(sonarExtension, action);
-        } catch (Exception exception) {
-          project.getLogger().debug("Unable to configure sonar properties", exception);
-        }
-        return;
-      }
+    // Look up properties(Action) by its exact signature: Gradle also decorates the extension
+    // with a properties(Closure) overload, which rejects the action
+    try {
+      sonarExtension
+          .getClass()
+          .getMethod("properties", Action.class)
+          .invoke(sonarExtension, action);
+    } catch (Exception exception) {
+      project.getLogger().warn("Unable to configure sonar properties", exception);
     }
   }
 
