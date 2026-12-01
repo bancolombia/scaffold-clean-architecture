@@ -191,7 +191,9 @@ public class RootQualityConventions {
               project,
               sonarProperties,
               "sonar.sources",
-              "src,deployment,settings.gradle,build.gradle," + moduleBuildGradleSources);
+              moduleBuildGradleSources.isEmpty()
+                  ? "src,deployment,settings.gradle,build.gradle"
+                  : "src,deployment,settings.gradle,build.gradle," + moduleBuildGradleSources);
           setSonarProperty(
               project,
               sonarProperties,
@@ -238,6 +240,10 @@ public class RootQualityConventions {
           .getClass()
           .getMethod("property", String.class, Object.class)
           .invoke(sonarProperties, key, value);
+    } catch (InvocationTargetException exception) {
+      project
+          .getLogger()
+          .warn("Skipping sonar property {} due to {}", key, exception.getCause().toString());
     } catch (Exception exception) {
       project.getLogger().warn("Skipping sonar property {} due to {}", key, exception.toString());
     }
