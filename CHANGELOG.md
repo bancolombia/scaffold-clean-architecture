@@ -1,5 +1,27 @@
 # Changelog
 
+## [v5.5.1](https://github.com/bancolombia/scaffold-clean-architecture/tree/v5.5.1) (2026-12-02)
+
+[Full Changelog](https://github.com/bancolombia/scaffold-clean-architecture/compare/v5.5.0...v5.5.1)
+
+**Implemented enhancements:**
+
+- test: add dynamic analysis / fuzzing [\#1005](https://github.com/bancolombia/scaffold-clean-architecture/issues/1005)
+
+**Fixed bugs:**
+
+- fix: apply the sonar properties of the root quality conventions [\#1120](https://github.com/bancolombia/scaffold-clean-architecture/pull/1120) ([luisgomez29](https://github.com/luisgomez29))
+- fix: harden template path filling and regex updates against unexpected input [\#1119](https://github.com/bancolombia/scaffold-clean-architecture/pull/1119) ([luisgomez29](https://github.com/luisgomez29))
+
+**Merged pull requests:**
+
+- build\(deps-dev\): bump cross-spawn from 7.0.6 to 7.1.2 [\#1124](https://github.com/bancolombia/scaffold-clean-architecture/pull/1124) ([dependabot[bot]](https://github.com/apps/dependabot))
+- build\(deps\): update dependencies [\#1123](https://github.com/bancolombia/scaffold-clean-architecture/pull/1123) ([app-toolkit-opensource-innersource[bot]](https://github.com/apps/app-toolkit-opensource-innersource))
+- ci: use the dependabot commit prefix in the updater workflow [\#1122](https://github.com/bancolombia/scaffold-clean-architecture/pull/1122) ([luisgomez29](https://github.com/luisgomez29))
+- build\(deps\): bump http-proxy-middleware from 2.0.10 to 2.0.12 in /docs [\#1121](https://github.com/bancolombia/scaffold-clean-architecture/pull/1121) ([dependabot[bot]](https://github.com/apps/dependabot))
+- ci: remove the release rule for the lookup results commit [\#1118](https://github.com/bancolombia/scaffold-clean-architecture/pull/1118) ([luisgomez29](https://github.com/luisgomez29))
+- build\(deps\): bump webpack-dev-middleware from 7.4.5 to 7.4.6 in /docs [\#1117](https://github.com/bancolombia/scaffold-clean-architecture/pull/1117) ([dependabot[bot]](https://github.com/apps/dependabot))
+
 ## [v5.5.0](https://github.com/bancolombia/scaffold-clean-architecture/tree/v5.5.0) (2026-11-30)
 
 [Full Changelog](https://github.com/bancolombia/scaffold-clean-architecture/compare/v4.7.9...v5.5.0)
