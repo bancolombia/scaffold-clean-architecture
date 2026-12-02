@@ -52,8 +52,8 @@ jobs:
         with:
           token: ${{ steps.generate_token.outputs.token }}
           committer: Dependencies Bot <release-bot@bancolombia.com.co>
-          commit-message: 'fix(deps): update dependencies'
-          title: 'fix(deps): update dependencies'
+          commit-message: 'build(deps): update dependencies'
+          title: 'build(deps): update dependencies'
           body: 'This PR updates dependencies to latest versions'
           branch: 'feature/autoupdate-deps'
           base: 'master'
