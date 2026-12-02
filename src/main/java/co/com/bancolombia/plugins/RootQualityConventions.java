@@ -1,5 +1,6 @@
 package co.com.bancolombia.plugins;
 
+import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -170,16 +171,6 @@ public class RootQualityConventions {
       return;
     }
 
-    String modules =
-        project.getSubprojects().stream()
-            .map(
-                subproject ->
-                    project
-                        .getProjectDir()
-                        .toPath()
-                        .relativize(subproject.getProjectDir().toPath()))
-            .map(path -> path.toString().replace('\\', '/'))
-            .collect(Collectors.joining(","));
     String moduleBuildGradleSources =
         project.getSubprojects().stream()
             .map(
@@ -196,12 +187,13 @@ public class RootQualityConventions {
         sonarExtension,
         sonarProperties -> {
           setSonarProperty(project, sonarProperties, "sonar.sourceEncoding", "UTF-8");
-          setSonarProperty(project, sonarProperties, "sonar.modules", modules);
           setSonarProperty(
               project,
               sonarProperties,
               "sonar.sources",
-              "src,deployment,settings.gradle,build.gradle," + moduleBuildGradleSources);
+              moduleBuildGradleSources.isEmpty()
+                  ? "src,deployment,settings.gradle,build.gradle"
+                  : "src,deployment,settings.gradle,build.gradle," + moduleBuildGradleSources);
           setSonarProperty(
               project,
               sonarProperties,
@@ -230,15 +222,15 @@ public class RootQualityConventions {
 
   private void invokeSonarProperties(
       Project project, Object sonarExtension, Action<Object> action) {
-    for (java.lang.reflect.Method method : sonarExtension.getClass().getMethods()) {
-      if ("properties".equals(method.getName()) && method.getParameterCount() == 1) {
-        try {
-          method.invoke(sonarExtension, action);
-        } catch (Exception exception) {
-          project.getLogger().debug("Unable to configure sonar properties", exception);
-        }
-        return;
-      }
+    try {
+      sonarExtension
+          .getClass()
+          .getMethod("properties", Action.class)
+          .invoke(sonarExtension, action);
+    } catch (InvocationTargetException exception) {
+      project.getLogger().warn("Unable to configure sonar properties", exception.getCause());
+    } catch (Exception exception) {
+      project.getLogger().warn("Unable to configure sonar properties", exception);
     }
   }
 
@@ -248,10 +240,12 @@ public class RootQualityConventions {
           .getClass()
           .getMethod("property", String.class, Object.class)
           .invoke(sonarProperties, key, value);
-    } catch (Exception exception) {
+    } catch (InvocationTargetException exception) {
       project
           .getLogger()
-          .debug("Skipping sonar property {} due to {}", key, exception.getMessage());
+          .warn("Skipping sonar property {} due to {}", key, exception.getCause().toString());
+    } catch (Exception exception) {
+      project.getLogger().warn("Skipping sonar property {} due to {}", key, exception.toString());
     }
   }
 }

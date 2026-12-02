@@ -14,7 +14,7 @@ The root convention configures the `sonar` task with these defaults:
 | Property                               | Default                                                                          |
 |----------------------------------------|----------------------------------------------------------------------------------|
 | `sonar.sourceEncoding`                 | `UTF-8`                                                                          |
-| `sonar.modules`                        | Discovered Gradle module directories, relative to the root project               |
+| `sonar.modules`                        | Computed by the SonarQube Gradle plugin from the Gradle subprojects              |
 | `sonar.sources`                        | `src,deployment,settings.gradle,build.gradle`, plus each module's `build.gradle` |
 | `sonar.exclusions`                     | `**/MainApplication.java,**/**.bin,**/deployment/**`                             |
 | `sonar.tests`                          | `src/test`                                                                       |
