@@ -22,12 +22,6 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
     {{/mcp-enable-security}}
     
-    {{#mcp-enable-audit}}
-    {{^mcp-enable-security}}
-    implementation 'org.springframework.boot:spring-boot-starter-security'
-    implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
-    {{/mcp-enable-security}}
-    {{/mcp-enable-audit}}
 
     // Test
     testImplementation "org.springframework.ai:spring-ai-test"

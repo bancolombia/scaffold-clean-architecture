@@ -1,7 +1,10 @@
 package co.com.bancolombia.factory.entrypoints;
 
 import static co.com.bancolombia.Constants.MainFiles.APP_BUILD_GRADLE;
-import static co.com.bancolombia.TestUtils.*;
+import static co.com.bancolombia.TestUtils.deleteStructure;
+import static co.com.bancolombia.TestUtils.getTask;
+import static co.com.bancolombia.TestUtils.getTestDir;
+import static co.com.bancolombia.TestUtils.setupProject;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -202,5 +205,51 @@ class EntryPointMcpTest {
       fromIndex += value.length();
     }
     return count;
+  }
+
+  @Test
+  void shouldNotAddSpringSecurityDependenciesWhenSecurityDisabledEvenWithAuditEnabled()
+      throws IOException, CleanException {
+    builder.addParam("mcp-enable-security", false);
+    builder.addParam("mcp-enable-audit", true);
+
+    entryPointMcp.buildModule(builder);
+
+    String mcpBuildGradle = builder.readFile("infrastructure/entry-points/mcp-server/build.gradle");
+    assertFalse(mcpBuildGradle.contains("spring-boot-starter-security"));
+    assertFalse(mcpBuildGradle.contains("spring-boot-starter-security-oauth2-resource-server"));
+
+    String auditAspect = builder.readFile(MCP_DIR + "/audit/McpAuditAspect.java");
+    assertFalse(auditAspect.contains("ReactiveSecurityContextHolder"));
+    assertTrue(auditAspect.contains("Mono.just(\"anonymous\")"));
+
+    String exampleTool = builder.readFile(MCP_DIR + "/tools/ExampleTool.java");
+    assertFalse(exampleTool.contains("@PreAuthorize"));
+  }
+
+  @Test
+  void shouldGenerateHardenedSecurityConfigAndRoleEnforcementWhenSecurityEnabled()
+      throws IOException, CleanException {
+    builder.addParam("mcp-enable-security", true);
+    builder.addParam("mcp-enable-audit", true);
+
+    entryPointMcp.buildModule(builder);
+
+    String mcpBuildGradle = builder.readFile("infrastructure/entry-points/mcp-server/build.gradle");
+    assertTrue(mcpBuildGradle.contains("spring-boot-starter-security"));
+    assertTrue(mcpBuildGradle.contains("spring-boot-starter-security-oauth2-resource-server"));
+
+    String securityConfig = builder.readFile(APP_CONFIG_DIR + "/McpSecurityConfig.java");
+    assertTrue(securityConfig.contains("JwtValidators.createDefaultWithIssuer(issuerUri)"));
+    assertTrue(securityConfig.contains("audience.contains(clientId)"));
+    assertTrue(securityConfig.contains("jwt.getClaimAsString(\"azp\")"));
+    assertTrue(securityConfig.contains("jwt.getClaimAsString(\"appid\")"));
+    assertFalse(securityConfig.contains("aud.contains(clientId)"));
+
+    String exampleTool = builder.readFile(MCP_DIR + "/tools/ExampleTool.java");
+    assertTrue(exampleTool.contains("@PreAuthorize(\"hasRole('MCP_USER')\")"));
+
+    String auditAspect = builder.readFile(MCP_DIR + "/audit/McpAuditAspect.java");
+    assertTrue(auditAspect.contains("ReactiveSecurityContextHolder"));
   }
 }

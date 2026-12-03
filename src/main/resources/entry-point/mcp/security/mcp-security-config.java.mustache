@@ -98,7 +98,7 @@ public class McpSecurityConfig {
                 .build();
     }
 
-    @Bean
+       @Bean
     public ReactiveJwtDecoder jwtDecoder() {
         {{#lombok}}
         log.info("Configurando JWT Decoder con issuer: {}", issuerUri);
@@ -107,30 +107,34 @@ public class McpSecurityConfig {
         // Crear el decoder usando el issuer URI
         var jwtDecoder = NimbusReactiveJwtDecoder.withIssuerLocation(issuerUri).build();
 
-        // 1. Usar validadores por defecto de Spring (timestamp, etc.) pero SIN issuer
-        // estricto
-        var defaultValidator = JwtValidators.createDefault();
+        // 1. Mantener validación estándar de Spring incluyendo el issuer ('iss')
+        var defaultValidator = JwtValidators.createDefaultWithIssuer(issuerUri);
 
-        // 2. Custom Validator para Audience y AppID (flexible para Graph/Azure AD)
+        // 2. Custom Validator para Audience ('aud'), Authorized Party ('azp') y AppID ('appid')
         OAuth2TokenValidator<Jwt> customValidator = jwt -> {
             if (clientId == null || clientId.isBlank()) {
                 return OAuth2TokenValidatorResult.success();
             }
 
-            // Validar Audience ('aud')
+            // Validar Audience ('aud') por igualdad exacta
             List<String> audience = jwt.getAudience();
-            if (audience != null) {
-                for (String aud : audience) {
-                    if (aud.contains(clientId)) {
-                        {{#lombok}}
-                        log.debug("Token aceptado por 'aud': {}", aud);
-                        {{/lombok}}
-                        return OAuth2TokenValidatorResult.success();
-                    }
-                }
+            if (audience != null && audience.contains(clientId)) {
+                {{#lombok}}
+                log.debug("Token aceptado por 'aud': {}", clientId);
+                {{/lombok}}
+                return OAuth2TokenValidatorResult.success();
             }
 
-            // Validar App ID ('appid') - Fallback
+            // Validar Authorized Party ('azp' - estándar OIDC)
+            String azp = jwt.getClaimAsString("azp");
+            if (clientId.equals(azp)) {
+                {{#lombok}}
+                log.debug("Token aceptado por 'azp': {}", clientId);
+                {{/lombok}}
+                return OAuth2TokenValidatorResult.success();
+            }
+
+            // Validar App ID ('appid' - Entra ID v1)
             String appid = jwt.getClaimAsString("appid");
             if (clientId.equals(appid)) {
                 {{#lombok}}
@@ -141,12 +145,14 @@ public class McpSecurityConfig {
 
             {{#lombok}}
             log.warn(
-                    "Token rechazado por mismatch. Esperado ClientID: {}. Recibido aud: {}, appid: {}",
+                    "Token rechazado por mismatch. Esperado ClientID: {}. Recibido aud: {}, azp: {}, appid: {}",
                     clientId,
-                    audience, appid);
+                    audience,
+                    azp,
+                    appid);
             {{/lombok}}
             return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token",
-                    "El token no está destinado a esta aplicación (aud/appid mismatch)", null));
+                    "El token no está destinado a esta aplicación (aud/azp/appid mismatch)", null));
         };
 
         // 3. Combinar validadores
@@ -156,6 +162,7 @@ public class McpSecurityConfig {
 
         return jwtDecoder;
     }
+
 
     @Bean
     public Converter<Jwt, Mono<AbstractAuthenticationToken>> jwtAuthenticationConverter() {

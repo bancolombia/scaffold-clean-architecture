@@ -11,10 +11,12 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+{{#mcp-enable-security}}
 import org.springframework.security.core.context.ReactiveSecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+{{/mcp-enable-security}}
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -34,6 +36,7 @@ class McpAuditAspectTest {
         aspect = new McpAuditAspect();
     }
 
+{{#mcp-enable-security}}
     @Test
     void auditToolCall_withSecurityContext() throws Throwable {
         // Arrange
@@ -70,6 +73,7 @@ class McpAuditAspectTest {
         verify(joinPoint, times(1)).proceed();
     }
 
+{{/mcp-enable-security}}
     @Test
     void auditToolCall_withoutSecurityContext() throws Throwable {
         // Arrange
