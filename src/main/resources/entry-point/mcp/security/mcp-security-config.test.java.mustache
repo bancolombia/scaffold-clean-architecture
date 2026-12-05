@@ -14,16 +14,62 @@ import tools.jackson.databind.json.JsonMapper;
 
 class McpSecurityConfigTest {
 
+    private static final String TENANT_ID = "11111111-1111-1111-1111-111111111111";
+    private static final String V2_ISSUER = "https://login-microsoftonline.com/" + TENANT_ID + "/v2.0";
+    private static final String V1_ISSUER = "https://sts.window.net/" + TENANT_ID + "/";
+    private static final String CLIENT_ID = "test-client-id";
+
     private McpSecurityConfig config;
 
     @BeforeEach
     void setUp() {
         config = new McpSecurityConfig(
-                "https://issuer.test",
-                "test-client-id",
+                V2_ISSUER,
+                List.of(V2_ISSUER, V1_ISSUER),
+                CLIENT_ID,
                 "/roles",
                 new JsonMapper()
         );
+    }
+
+    @Test
+    void jwtValidator_shouldAcceptV2AndTokens(){
+        OAuth2TokenValidator<Jwt> Validator = config.jwtValidator();
+
+        jwt v2Token = buildJwt(V2_ISSUER, List.of(CLIENT_ID), null , null);
+        jwt v1Token = buildJwt(V1_ISSUER, List.of("/api://" + CLIENT_ID), null , null);
+
+        assertFalse(Validator.validate(v2Token).hasErrors());
+        assertFalse(Validator.validate(v1Token).hasErrors()); 
+    }
+
+
+    @Test
+    void jwtValidator_shouldRejectedInvalidIssuerOrAudienceTokens(){
+        OAuth2TokenValidator<Jwt> Validator = config.jwtValidator();
+
+
+        jwt otherTenantToken = buildJwt (
+                "https://microsoftonline.com",
+                List.of(CLIENT_ID),
+                null,
+                null
+        );
+
+          Jwt wrongAudWithMatchingAzpAndAppid = buildJwt(
+                V2_ISSUER,
+                List.of("00000003-0000-0000-c000-000000000000"),
+                CLIENT_ID,
+                CLIENT_ID);
+        Jwt substringAudienceToken = buildJwt(
+                V2_ISSUER,
+                List.of("prefix-" + CLIENT_ID + "-suffix"),
+                null,
+                null);
+
+        assertTrue(validator.validate(otherTenantToken).hasErrors());
+        assertTrue(validator.validate(wrongAudWithMatchingAzpAndAppid).hasErrors());
+        assertTrue(validator.validate(substringAudienceToken).hasErrors());
     }
 
     @Test
@@ -50,4 +96,37 @@ class McpSecurityConfigTest {
                 })
                 .verifyComplete();
     }
+
+   
+    @Test
+    void jwtAuthenticationConverter_shouldAuthenticateWithNoAuthoritiesWhenRolesClaimMissing() {
+        Converter<Jwt, Mono<AbstractAuthenticationToken>> converter =
+                config.jwtAuthenticationConverter();
+
+        Jwt jwtWithoutRoles = Jwt.withTokenValue("token")
+                .header("alg", "none")
+                .subject("user-without-roles")
+                .build();
+
+        StepVerifier.create(converter.convert(jwtWithoutRoles))
+                .assertNext(token -> assertTrue(token.getAuthorities().isEmpty()))
+                .verifyComplete();
+    }
+
+    private static Jwt buildJwt(String issuer, List<String> audience, String azp, String appid) {
+        var builder = Jwt.withTokenValue("token")
+                .header("alg", "none")
+                .issuer(issuer)
+                .audience(audience)
+                .issuedAt(Instant.now().minusSeconds(60))
+                .expiresAt(Instant.now().plusSeconds(3600));
+        if (azp != null) {
+            builder.claim("azp", azp);
+        }
+        if (appid != null) {
+            builder.claim("appid", appid);
+        }
+        return builder.build();
+    }
+
 }
