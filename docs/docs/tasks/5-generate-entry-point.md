@@ -236,14 +236,19 @@ origins of each environment there; wildcards are not used because credentials ar
 
 #### Security (`McpSecurityConfig`)
 
+#### Security (`McpSecurityConfig`)
+
+#### Security (`McpSecurityConfig`)
+
 When `--enable-security=true` (default), the generator creates a complete OAuth2/Entra ID security configuration:
 
-- **OAuth2 Resource Server**: Validates JWT tokens from Entra ID
-- **JWT Validation**: Validates audience (`aud`), app ID (`appid`), and issuer
-- **Role Extraction**: Extracts roles from JWT claims using configurable JSON path
-- **Method Security**: Enables `@PreAuthorize` annotations for RBAC
+- **OAuth2 Resource Server**: Validates JWT tokens from Entra ID (or any OIDC issuer configured via `jwt.issuers`)
+- **JWT Validation**: Validates trusted issuers (`jwt.issuers`), signature, expiration, and exact audience (`aud` matching `<CLIENT_ID>` or `api://<CLIENT_ID>`)
+- **Role Extraction**: Extracts roles from JWT claims using configurable JSON path (`jwt.json-exp-roles`)
+- **Method Security**: Enables `@PreAuthorize` annotations for RBAC. Generated example tools require `@PreAuthorize("hasRole('MCP_USER')")`—create the `MCP_USER` app role in the MCP server's app registration and assign it to the calling client, otherwise tool calls will be rejected with `403 Forbidden`
 - **Public Endpoints**: Actuator health and info endpoints remain public
 - **Access Denied Logging**: Explicitly logs security rejections with user and path details
+
 
 #### Audit Logging (`McpAuditAspect`)
 

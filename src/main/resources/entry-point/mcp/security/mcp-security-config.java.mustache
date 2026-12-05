@@ -23,6 +23,8 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
@@ -51,8 +53,10 @@ public class McpSecurityConfig {
 
     public McpSecurityConfig(
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri,
+            @Value("${jwt.issuers}") List<String> issuers,
             @Value("${spring.security.oauth2.resourceserver.jwt.client-id}") String clientId,
             @Value("${jwt.json-exp-roles}") String jsonExpRoles, JsonMapper mapper) {
+        this.issuers = issuers
         this.issuerUri = issuerUri;
         this.clientId = clientId;
         this.jsonExpRoles = jsonExpRoles;
@@ -98,69 +102,54 @@ public class McpSecurityConfig {
                 .build();
     }
 
-       @Bean
+      @Bean
     public ReactiveJwtDecoder jwtDecoder() {
         {{#lombok}}
         log.info("Configurando JWT Decoder con issuer: {}", issuerUri);
         {{/lombok}}
 
-        // Crear el decoder usando el issuer URI
         var jwtDecoder = NimbusReactiveJwtDecoder.withIssuerLocation(issuerUri).build();
+        jwtDecoder.setJwtValidator(jwtValidator());
 
-        // 1. Mantener validación estándar de Spring incluyendo el issuer ('iss')
-        var defaultValidator = JwtValidators.createDefaultWithIssuer(issuerUri);
+        return jwtDecoder;
+    }
 
         // 2. Custom Validator para Audience ('aud'), Authorized Party ('azp') y AppID ('appid')
+       OAuth2TokenValidator<Jwt> jwtValidator() {
+        // 1. Mantener validación estándar de Spring y verificar la lista de issuers de confianza
+        var issuerValidator = new JwtClaimValidator<String>(JwtClaimNames.ISS, issuers::contains);
+        var defaultValidator = new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefault(),
+                issuerValidator);
+
+        // 2. Custom Validator para Audience ('aud') exacto (soporta Entra ID v2 y v1 api://)
         OAuth2TokenValidator<Jwt> customValidator = jwt -> {
             if (clientId == null || clientId.isBlank()) {
-                return OAuth2TokenValidatorResult.success();
+                return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token",
+                        "Client ID no configurado para validar la audiencia del token", null));
             }
 
-            // Validar Audience ('aud') por igualdad exacta
             List<String> audience = jwt.getAudience();
-            if (audience != null && audience.contains(clientId)) {
+            String expectedV1Audience = "api://" + clientId;
+            if (audience != null
+                    && (audience.contains(clientId) || audience.contains(expectedV1Audience))) {
                 {{#lombok}}
-                log.debug("Token aceptado por 'aud': {}", clientId);
-                {{/lombok}}
-                return OAuth2TokenValidatorResult.success();
-            }
-
-            // Validar Authorized Party ('azp' - estándar OIDC)
-            String azp = jwt.getClaimAsString("azp");
-            if (clientId.equals(azp)) {
-                {{#lombok}}
-                log.debug("Token aceptado por 'azp': {}", clientId);
-                {{/lombok}}
-                return OAuth2TokenValidatorResult.success();
-            }
-
-            // Validar App ID ('appid' - Entra ID v1)
-            String appid = jwt.getClaimAsString("appid");
-            if (clientId.equals(appid)) {
-                {{#lombok}}
-                log.debug("Token aceptado por 'appid': {}", clientId);
+                log.debug("Token aceptado por 'aud': {}", audience);
                 {{/lombok}}
                 return OAuth2TokenValidatorResult.success();
             }
 
             {{#lombok}}
             log.warn(
-                    "Token rechazado por mismatch. Esperado ClientID: {}. Recibido aud: {}, azp: {}, appid: {}",
+                    "Token rechazado por mismatch. Esperado ClientID: {}. Recibido aud: {}",
                     clientId,
-                    audience,
-                    azp,
-                    appid);
+                    audience);
             {{/lombok}}
             return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token",
-                    "El token no está destinado a esta aplicación (aud/azp/appid mismatch)", null));
+                    "El token no está destinado a esta aplicación (aud mismatch)", null));
         };
 
-        // 3. Combinar validadores
-        var combinedValidator = new DelegatingOAuth2TokenValidator<>(defaultValidator,
-                customValidator);
-        jwtDecoder.setJwtValidator(combinedValidator);
-
-        return jwtDecoder;
+        return new DelegatingOAuth2TokenValidator<>(defaultValidator, customValidator);
     }
 
 

@@ -239,11 +239,18 @@ class EntryPointMcpTest {
     assertTrue(mcpBuildGradle.contains("spring-boot-starter-security"));
     assertTrue(mcpBuildGradle.contains("spring-boot-starter-security-oauth2-resource-server"));
 
+    assertEquals(
+        "https://login.microsoftonline.com/${TENANT_ID}/v2.0,https://sts.windows.net/${TENANT_ID}/",
+        builder.appendToProperties("jwt").path("issuers").asString());
+
     String securityConfig = builder.readFile(APP_CONFIG_DIR + "/McpSecurityConfig.java");
-    assertTrue(securityConfig.contains("JwtValidators.createDefaultWithIssuer(issuerUri)"));
-    assertTrue(securityConfig.contains("audience.contains(clientId)"));
-    assertTrue(securityConfig.contains("jwt.getClaimAsString(\"azp\")"));
-    assertTrue(securityConfig.contains("jwt.getClaimAsString(\"appid\")"));
+    assertTrue(
+        securityConfig.contains("JwtClaimValidator<String>(JwtClaimNames.ISS, issuers::contains)"));
+    assertTrue(
+        securityConfig.contains(
+            "audience.contains(clientId) || audience.contains(expectedV1Audience)"));
+    assertFalse(securityConfig.contains("jwt.getClaimAsString(\"azp\")"));
+    assertFalse(securityConfig.contains("jwt.getClaimAsString(\"appid\")"));
     assertFalse(securityConfig.contains("aud.contains(clientId)"));
 
     String exampleTool = builder.readFile(MCP_DIR + "/tools/ExampleTool.java");
