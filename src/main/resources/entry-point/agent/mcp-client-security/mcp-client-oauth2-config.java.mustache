@@ -1,0 +1,56 @@
+package {{package}}.mcpclient.config;
+
+import io.modelcontextprotocol.client.transport.customizer.McpAsyncHttpClientRequestCustomizer;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.oauth2.client.AuthorizedClientServiceReactiveOAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
+import org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientProviderBuilder;
+import org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientService;
+import org.springframework.security.oauth2.client.registration.ReactiveClientRegistrationRepository;
+
+/**
+ * Configures OAuth2 client_credentials authentication exclusively for outbound MCP client requests,
+ * without overriding the global WebClient.Builder bean.
+ */
+@Configuration
+public class McpClientOAuth2Config {
+
+    private static final String REGISTRATION_ID = "mcp-client";
+
+    @Bean
+    public ReactiveOAuth2AuthorizedClientManager mcpAuthorizedClientManager(
+            ReactiveClientRegistrationRepository clientRegistrationRepository,
+            ReactiveOAuth2AuthorizedClientService authorizedClientService) {
+        var authorizedClientProvider = ReactiveOAuth2AuthorizedClientProviderBuilder.builder()
+                .clientCredentials()
+                .build();
+
+        var authorizedClientManager = new AuthorizedClientServiceReactiveOAuth2AuthorizedClientManager(
+                clientRegistrationRepository, authorizedClientService);
+        authorizedClientManager.setAuthorizedClientProvider(authorizedClientProvider);
+        return authorizedClientManager;
+    }
+
+    @Bean
+    public McpAsyncHttpClientRequestCustomizer mcpAsyncHttpClientRequestCustomizer(
+            ReactiveOAuth2AuthorizedClientManager mcpAuthorizedClientManager) {
+        return (builder, method, endpoint, body, context) -> {
+            OAuth2AuthorizeRequest authorizeRequest = OAuth2AuthorizeRequest
+                    .withClientRegistrationId(REGISTRATION_ID)
+                    .principal("mcp-agent-client")
+                    .build();
+
+            return mcpAuthorizedClientManager.authorize(authorizeRequest)
+                    .map(client -> {
+                        builder.header(
+                                HttpHeaders.AUTHORIZATION,
+                                "Bearer " + client.getAccessToken().getTokenValue());
+                        return builder;
+                    })
+                    .defaultIfEmpty(builder);
+        };
+    }
+}

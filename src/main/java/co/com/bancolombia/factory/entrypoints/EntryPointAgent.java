@@ -46,31 +46,39 @@ public class EntryPointAgent implements ModuleFactory {
     boolean isSupervisor =
         agentRole.equalsIgnoreCase("supervisor") || agentRole.equalsIgnoreCase(ROLE_HYBRID);
     boolean isHybrid = agentRole.equalsIgnoreCase(ROLE_HYBRID);
+    boolean enableSecurity = builder.getBooleanParam("agent-enable-security");
 
     builder.addParam("agent-role", agentRole);
     builder.addParam("agent-is-collaborative", isCollaborative);
     builder.addParam("agent-is-supervisor", isSupervisor);
     builder.addParam("agent-is-hybrid", isHybrid);
+    builder.addParam("agent-enable-security", enableSecurity);
 
     boolean enableKafka = builder.getBooleanParam("agent-enable-kafka");
 
-    // ── Generate base templates (always) ──────────────────────────────────
+    // Generate base templates (always)
     builder.setupFromTemplate("entry-point/agent");
+
+    if (enableSecurity) {
+      builder.setupFromTemplate("entry-point/agent/security");
+    }
 
     if (isSupervisor) {
       builder.setupFromTemplate("entry-point/agent/spring-ai");
     }
 
-    // ── Generate Kafka modules (always) ───────────────────────────────────
-    builder.setupFromTemplate("entry-point/agent/kafka");
+    // Generate Kafka modules (conditional)
+    if (enableKafka) {
+      builder.setupFromTemplate("entry-point/agent/kafka");
+    }
 
-    // ── Generate MCP Client module (conditional) ──────────────────────────
+    // Generate MCP Client module (conditional)
     if (isCollaborative) {
       builder.setupFromTemplate("entry-point/agent/mcp-client");
       builder.setupFromTemplate("entry-point/agent/config");
     }
 
-    // ── Add application.yaml properties ───────────────────────────────────
+    // Add application.yaml properties
     String agentName = builder.getStringParam("task-param-name");
     if (agentName == null || agentName.isBlank()) {
       agentName = builder.getProjectName();
@@ -101,11 +109,37 @@ public class EntryPointAgent implements ModuleFactory {
         .appendToProperties("cors")
         .put("allowed-origins", "${CORS_ALLOWED_ORIGINS:http://localhost:4200}");
 
+    if (enableSecurity) {
+      builder
+          .appendToProperties("spring.security.oauth2.resourceserver.jwt")
+          .put("issuer-uri", "https://microsoftonline.com{TENANT_ID}/v2.0")
+          .put("client-id", "${CLIENT_ID}");
+      var jwtNode = builder.appendToProperties("jwt");
+      jwtNode
+          .putArray("issuers")
+          .add("https://microsoftonline.com{TENANT_ID}/v2.0")
+          .add("https://windows.net{TENANT_ID}/");
+      jwtNode.put("json-exp-roles", "/roles");
+    }
+
     if (isCollaborative) {
       builder
           .appendToProperties("spring.ai.mcp.client.streamable-http.connections.mcp-server-1")
           .put("url", "${MCP_SERVER_URL:http://localhost:8080}")
-          .put("endpoint", "${MCP_SERVER_ENDPOINT:/mcp/stream}");
+          .put("endpoint", "${MCP_SERVER_ENDPOINT:/mcp/mcp-server}");
+
+      if (enableSecurity) {
+        builder
+            .appendToProperties("spring.security.oauth2.client.registration.mcp-client")
+            .put("provider", "entra")
+            .put("client-id", "${MCP_CLIENT_ID:${CLIENT_ID}}")
+            .put("client-secret", "${MCP_CLIENT_SECRET}")
+            .put("authorization-grant-type", "client_credentials")
+            .put("scope", "${MCP_CLIENT_SCOPE:api://${MCP_SERVER_CLIENT_ID}/.default}");
+        builder
+            .appendToProperties("spring.security.oauth2.client.provider.entra")
+            .put("token-uri", "https://microsoftonline.com{TENANT_ID}/oauth2/v2.0/token");
+      }
     }
 
     if (enableKafka) {

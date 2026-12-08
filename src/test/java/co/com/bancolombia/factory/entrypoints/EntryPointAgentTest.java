@@ -112,4 +112,35 @@ class EntryPointAgentTest {
                 TEST_DIR,
                 "infrastructure/driven-adapters/mcp-client/src/main/java/co/com/bancolombia/mcpclient/adapter/config/SecurityConfig.java")));
   }
+
+  @Test
+  void shouldGenerateAgentEntryPointWithoutSecurityWhenDisabled()
+      throws IOException, CleanException {
+    GenerateEntryPointTask task = createTask(project, GenerateEntryPointTask.class);
+    task.setType("agent");
+    task.setAgentRole("collaborative");
+    task.setAgentEnableSecurity(GenerateEntryPointTask.BooleanOption.FALSE);
+    task.execute();
+
+    assertFalse(
+        Files.exists(
+            Path.of(
+                TEST_DIR,
+                "infrastructure/entry-points/reactive-web/src/main/java/co/com/bancolombia/api/config/AgentSecurityConfig.java")));
+    assertFalse(
+        Files.exists(
+            Path.of(
+                TEST_DIR,
+                "infrastructure/driven-adapters/mcp-client/src/main/java/co/com/bancolombia/mcpclient/config/McpClientOAuth2Config.java")));
+
+    String webGradle =
+        Files.readString(
+            Path.of(TEST_DIR, "infrastructure/entry-points/reactive-web/build.gradle"));
+    assertFalse(webGradle.contains("spring-boot-starter-oauth2-resource-server"));
+
+    String mcpClientGradle =
+        Files.readString(
+            Path.of(TEST_DIR, "infrastructure/driven-adapters/mcp-client/build.gradle"));
+    assertFalse(mcpClientGradle.contains("spring-boot-starter-security-oauth2-client"));
+  }
 }

@@ -51,11 +51,18 @@ public class Handler {
             ) {
         {{#agent-is-collaborative}}
         this.agentChatUseCase = agentChatUseCase;
-        this.agentCard = AgentCard.builder()
+               this.agentCard = AgentCard.builder()
                 .protocolVersion("1.0")
                 .name(name)
                 .description(description)
                 .version("1.0.0")
+                {{#agent-enable-security}}
+                .securitySchemes(Map.of(
+                        "bearerAuth", Map.of(
+                                "type", "http",
+                                "scheme", "bearer",
+                                "bearerFormat", "JWT")))
+                {{/agent-enable-security}}
                 .tags(java.util.List.of("finance"))
                 .build();
         {{/agent-is-collaborative}}

@@ -4,21 +4,28 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-validation'
     implementation 'tools.jackson.core:jackson-databind'
+{{#agent-enable-security}}
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
+{{/agent-enable-security}}
 
     // Spring AI BOM
     implementation platform("org.springframework.ai:spring-ai-bom:{{SPRING_AI_VERSION}}")
 
-    // Spring AI — OpenAI-compatible client (supports LM Studio, Azure OpenAI, Ollama, etc.)
-    implementation "org.springframework.ai:spring-ai-starter-model-openai"
+    // Spring AI OpenAI-compatible client (supports LM Studio, Azure OpenAI, Ollama, etc.)
+    implementation 'org.springframework.ai:spring-ai-starter-model-openai'
 
-    // Spring AI — MCP client (optional: set agent-enable-mcp-client flag)
-    {{#agent-enable-mcp-client}}
-    implementation "org.springframework.ai:spring-ai-mcp"
-    implementation "org.springframework.ai:spring-ai-starter-mcp-client-webflux"
-    {{/agent-enable-mcp-client}}
+    // Spring AI MCP client (optional: set agent-enable-mcp-client flag)
+{{#agent-enable-mcp-client}}
+    implementation 'org.springframework.ai:spring-ai-mcp'
+    implementation 'org.springframework.ai:spring-ai-starter-mcp-client-webflux'
+{{/agent-enable-mcp-client}}
 
     // Test
     testImplementation 'org.springframework.boot:spring-boot-starter-webflux-test'
+{{#agent-enable-security}}
+    testImplementation 'org.springframework.security:spring-security-test'
+{{/agent-enable-security}}
     testImplementation 'io.projectreactor:reactor-test'
     testImplementation 'org.mockito:mockito-core'
 }
