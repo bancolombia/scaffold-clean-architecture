@@ -36,7 +36,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-
 {{#lombok}}
 @Slf4j
 {{/lombok}}
@@ -47,6 +46,7 @@ public class McpSecurityConfig {
 
     private static final String ROLE_PREFIX = "ROLE_";
     private final String issuerUri;
+    private final List<String> issuers;
     private final String clientId;
     private final String jsonExpRoles;
     private final JsonMapper mapper;
@@ -56,8 +56,8 @@ public class McpSecurityConfig {
             @Value("${jwt.issuers}") List<String> issuers,
             @Value("${spring.security.oauth2.resourceserver.jwt.client-id}") String clientId,
             @Value("${jwt.json-exp-roles}") String jsonExpRoles, JsonMapper mapper) {
-        this.issuers = issuers
         this.issuerUri = issuerUri;
+        this.issuers = issuers;
         this.clientId = clientId;
         this.jsonExpRoles = jsonExpRoles;
         this.mapper = mapper;
@@ -102,7 +102,7 @@ public class McpSecurityConfig {
                 .build();
     }
 
-      @Bean
+    @Bean
     public ReactiveJwtDecoder jwtDecoder() {
         {{#lombok}}
         log.info("Configurando JWT Decoder con issuer: {}", issuerUri);
@@ -114,8 +114,7 @@ public class McpSecurityConfig {
         return jwtDecoder;
     }
 
-        // 2. Custom Validator para Audience ('aud'), Authorized Party ('azp') y AppID ('appid')
-       OAuth2TokenValidator<Jwt> jwtValidator() {
+    OAuth2TokenValidator<Jwt> jwtValidator() {
         // 1. Mantener validación estándar de Spring y verificar la lista de issuers de confianza
         var issuerValidator = new JwtClaimValidator<String>(JwtClaimNames.ISS, issuers::contains);
         var defaultValidator = new DelegatingOAuth2TokenValidator<>(
@@ -152,7 +151,6 @@ public class McpSecurityConfig {
         return new DelegatingOAuth2TokenValidator<>(defaultValidator, customValidator);
     }
 
-
     @Bean
     public Converter<Jwt, Mono<AbstractAuthenticationToken>> jwtAuthenticationConverter() {
         var jwtConverter = new JwtAuthenticationConverter();
@@ -165,8 +163,14 @@ public class McpSecurityConfig {
         try {
             var json = mapper.writeValueAsString(claims);
             var chunk = mapper.readTree(json).at(jsonExpRoles);
+            if (chunk.isMissingNode() || chunk.isNull()) {
+                return List.of();
+            }
             List<String> roles = mapper.readerFor(new TypeReference<List<String>>() {
             }).readValue(chunk);
+            if (roles == null) {
+                return List.of();
+            }
 
             return roles.stream()
                     .map(role -> new SimpleGrantedAuthority(ROLE_PREFIX + role))

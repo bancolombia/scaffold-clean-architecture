@@ -236,14 +236,12 @@ origins of each environment there; wildcards are not used because credentials ar
 
 #### Security (`McpSecurityConfig`)
 
-#### Security (`McpSecurityConfig`)
-
-#### Security (`McpSecurityConfig`)
-
 When `--enable-security=true` (default), the generator creates a complete OAuth2/Entra ID security configuration:
 
-- **OAuth2 Resource Server**: Validates JWT tokens from Entra ID (or any OIDC issuer configured via `jwt.issuers`)
-- **JWT Validation**: Validates trusted issuers (`jwt.issuers`), signature, expiration, and exact audience (`aud` matching `<CLIENT_ID>` or `api://<CLIENT_ID>`)
+- **OAuth2 Resource Server**: Validates JWT tokens from Entra ID or any other OIDC provider
+- **Trusted Issuers (`jwt.issuers`)**: Only tokens from issuers listed in `jwt.issuers` are trusted. By default, it holds both the v2 and v1 issuers of `${TENANT_ID}` (`https://microsoftonline.com{TENANT_ID}/v2.0` and `https://windows.net{TENANT_ID}/`). For B2C or any other OIDC provider, set `spring.security.oauth2.resourceserver.jwt.issuer-uri` and list its issuers in `jwt.issuers`
+- **Accepted Audiences**: Validates exact audience (`aud`) matching only `<CLIENT_ID>` or `api://<CLIENT_ID>`. Tokens issued for a custom Application ID URI (for example, `api://contoso-mcp` or `https://contoso.com/mcp`) are rejected
+- **Required `CLIENT_ID`**: `spring.security.oauth2.resourceserver.jwt.client-id` is required—if it is blank, every token is rejected
 - **Role Extraction**: Extracts roles from JWT claims using configurable JSON path (`jwt.json-exp-roles`)
 - **Method Security**: Enables `@PreAuthorize` annotations for RBAC. Generated example tools require `@PreAuthorize("hasRole('MCP_USER')")`—create the `MCP_USER` app role in the MCP server's app registration and assign it to the calling client, otherwise tool calls will be rejected with `403 Forbidden`
 - **Public Endpoints**: Actuator health and info endpoints remain public
