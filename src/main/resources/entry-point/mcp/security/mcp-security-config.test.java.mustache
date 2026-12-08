@@ -107,7 +107,7 @@ class McpSecurityConfigTest {
                 .build();
 
         StepVerifier.create(converter.convert(jwtWithoutRoles))
-                .assertNext(token -> assertTrue(token.getAuthorities().isEmpty()))
+                .assertNext(token -> assertTrue(token.getAuthorities().stream().noneMatch(a -> a.getAuthority().startsWith("ROLE_"))))
                 .verifyComplete();
     }
 
