@@ -55,7 +55,7 @@ public class McpAuditAspect {
     /**
      * Audita todas las llamadas a Tools MCP
      */
-    @Around("@annotation(org.springframework.ai.tool.annotation.Tool)")
+    @Around("@annotation(org.springframework.ai.mcp.annotation.McpTool)")
     public Object auditToolCall(ProceedingJoinPoint joinPoint) throws Throwable {
         return auditMcpCall(joinPoint, "TOOL");
     }

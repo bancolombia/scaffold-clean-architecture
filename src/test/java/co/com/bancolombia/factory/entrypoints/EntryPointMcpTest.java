@@ -179,6 +179,22 @@ class EntryPointMcpTest {
             .startsWith("package co.com.bancolombia.mcp.audit;"));
   }
 
+  @Test
+  void shouldAuditToolCallsAnnotatedWithMcpTool() throws IOException, CleanException {
+    builder.addParam("mcp-enable-security", true);
+    builder.addParam("mcp-enable-audit", true);
+
+    entryPointMcp.buildModule(builder);
+
+    String auditAspect = builder.readFile(MCP_DIR + "/audit/McpAuditAspect.java");
+    String exampleTool = builder.readFile(MCP_DIR + "/tools/ExampleTool.java");
+    assertTrue(exampleTool.contains("@McpTool("));
+    assertTrue(
+        auditAspect.contains(
+            "@Around(\"@annotation(org.springframework.ai.mcp.annotation.McpTool)\")"));
+    assertFalse(auditAspect.contains("org.springframework.ai.tool.annotation.Tool"));
+  }
+
   private String allowedOrigins() {
     return builder.appendToProperties("cors").path("allowed-origins").asString();
   }
