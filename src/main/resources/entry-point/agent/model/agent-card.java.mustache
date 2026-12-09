@@ -32,12 +32,14 @@ public class AgentCard {
     private List<AgentSkill> skills;
     @SuppressWarnings("java:S1948")
     private Map<String, Object> securitySchemes;
+    @SuppressWarnings("java:S1948")
+    private List<Map<String, Object>> securityRequirements;
     private List<String> tags;
 
 {{^lombok}}
     public AgentCard() {}
 
-    public AgentCard(String protocolVersion, String name, String description, String version, AgentProvider provider, List<AgentInterface> supportedInterfaces, AgentCapabilities capabilities, List<String> defaultInputModes, List<String> defaultOutputModes, List<AgentSkill> skills, Map<String, Object> securitySchemes, List<String> tags) {
+    public AgentCard(String protocolVersion, String name, String description, String version, AgentProvider provider, List<AgentInterface> supportedInterfaces, AgentCapabilities capabilities, List<String> defaultInputModes, List<String> defaultOutputModes, List<AgentSkill> skills, Map<String, Object> securitySchemes, List<Map<String, Object>> securityRequirements, List<String> tags) {
         this.protocolVersion = protocolVersion;
         this.name = name;
         this.description = description;
@@ -49,6 +51,7 @@ public class AgentCard {
         this.defaultOutputModes = defaultOutputModes;
         this.skills = skills;
         this.securitySchemes = securitySchemes;
+        this.securityRequirements = securityRequirements;
         this.tags = tags;
     }
 
@@ -74,6 +77,8 @@ public class AgentCard {
     public void setSkills(List<AgentSkill> skills) { this.skills = skills; }
     public Map<String, Object> getSecuritySchemes() { return securitySchemes; }
     public void setSecuritySchemes(Map<String, Object> securitySchemes) { this.securitySchemes = securitySchemes; }
+    public List<Map<String, Object>> getSecurityRequirements() { return securityRequirements; }
+    public void setSecurityRequirements(List<Map<String, Object>> securityRequirements) { this.securityRequirements = securityRequirements; }
     public List<String> getTags() { return tags; }
     public void setTags(List<String> tags) { this.tags = tags; }
 {{/lombok}}

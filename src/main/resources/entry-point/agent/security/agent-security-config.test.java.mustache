@@ -93,7 +93,7 @@ class AgentSecurityConfigTest {
                 .verifyComplete();
     }
 
-         @Test
+    @Test
     void jwtAuthenticationConverter_shouldAuthenticateWithNoAuthoritiesWhenRolesClaimMissing() {
         Converter<Jwt, Mono<AbstractAuthenticationToken>> converter =
                 config.jwtAuthenticationConverter();
@@ -110,8 +110,6 @@ class AgentSecurityConfigTest {
                 .verifyComplete();
     }
 
-
-
     private static Jwt buildJwt(String issuer, List<String> audience, String azp, String appid) {
         var builder = Jwt.withTokenValue("token")
                 .header("alg", "none")
@@ -127,6 +125,4 @@ class AgentSecurityConfigTest {
         }
         return builder.build();
     }
-
-    
 }

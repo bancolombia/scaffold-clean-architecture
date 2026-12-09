@@ -49,6 +49,10 @@ gradle gep --type [entryPointType]
 
 |                       |                                        | `--agent-enable-security` | `true`, `false`           | `true`                 |
 
+|                       |                                        | `--agent-enable-mcp-client` | `true`, `false`                | `true`                 |
+|                       |                                        | `--agent-role`       | `collaborative`, `supervisor`, `hybrid` | `collaborative`     |
+|                       |                                        | `--agent-enable-security` | `true`, `false`           | `true`                 |
+
 
 `--from-swagger` receives the OpenAPI contract file (`.yaml` or `.json`) in one of these forms:
 
@@ -373,16 +377,19 @@ gradle generateEntryPoint --type=agent --name=my-agent --agent-role=collaborativ
 By default (`--agent-enable-security=true`), the generator creates inbound JWT validation (`AgentSecurityConfig`) and outbound OAuth2 `client_credentials` authentication (`McpClientOAuth2Config`) scoped exclusively to the MCP client:
 
 - **Inbound JWT Validation (`AgentSecurityConfig`)**: Validates tokens against `jwt.issuers` (defaulting to Entra ID v2 and v1 issuers of `${TENANT_ID}`) and enforces exact audience (`aud`) matching against `<CLIENT_ID>` or `api://<CLIENT_ID>`. Discovery endpoints (`GET /.well-known/agent-card.json`, `GET /.well-known/agent.json`, `GET /card`) and `/actuator/health` remain public, while A2A endpoints (`POST /`, `POST /message:send`, `POST /api/usecase/path`) require authentication.
-- **Agent Card `securitySchemes`**: Populates `bearerAuth` in the generated `AgentCard` when security is enabled.
-- **Outbound MCP Client Security (`McpClientOAuth2Config`)**: Attaches an OAuth2 `client_credentials` bearer token exclusively to outbound MCP client HTTP requests via `McpAsyncHttpClientRequestCustomizer`, without overriding the global `WebClient.Builder`.
+- **Agent Card `securitySchemes` & `securityRequirements`**: Populates `bearerAuth` (`httpAuthSecurityScheme`) and `securityRequirements` in the generated `AgentCard` when security is enabled.
+- **Outbound MCP Client Security (`McpClientOAuth2Config`)**: Configures a `McpClientCustomizer<WebClientStreamableHttpTransport.Builder>` with a dedicated `WebClient.Builder` and `ExchangeFilterFunction` (`client_credentials` grant), attaching bearer tokens exclusively to MCP client requests without overriding the global `WebClient.Builder`.
 - **Required Environment Variables**:
   - `TENANT_ID`: Identity provider tenant ID (for Entra ID issuer and token URIs)
   - `CLIENT_ID`: Expected audience (`aud`) for incoming tokens to the agent
   - `MCP_CLIENT_ID`: OAuth2 client ID used by the agent to call the MCP server (defaults to `${CLIENT_ID}`)
   - `MCP_CLIENT_SECRET`: OAuth2 client secret for the `client_credentials` grant
   - `MCP_SERVER_CLIENT_ID`: Target MCP server client ID used in the default scope (`api://${MCP_SERVER_CLIENT_ID}/.default`)
-  - `MCP_SERVER_URL` & `MCP_SERVER_ENDPOINT`: MCP server base URL (default `http://localhost:8080`) and streamable HTTP path (default `/mcp/mcp-server`)
+  - `MCP_SERVER_URL` & `MCP_SERVER_ENDPOINT`: MCP server base URL (default `http://localhost:8080`) and streamable HTTP path (default `/mcp/mcp-server`). Note that `MCP_SERVER_ENDPOINT` must be `/mcp/<MCP server name>`, because the generated MCP server listens on `/mcp/<its spring.application.name>` (the default `/mcp/mcp-server` only matches an MCP server named `mcp-server`)
+- **MCP Server App Role (`MCP_USER`)**: The generated MCP server's example tools require the `MCP_USER` app role—assign that application permission (app role) of the MCP server's app registration to the agent's app registration and grant admin consent, otherwise tool calls return an error result with `Access Denied`
 - **Local Development Without Security**: To skip security setup during local development, generate the agent with `--agent-enable-security=false`:
+
+
 
 ```bash
 gradle generateEntryPoint --type=agent --name=my-agent --agent-enable-security=false
@@ -469,7 +476,7 @@ spring:
           connections:
             mcp-server-1:
               url: "${MCP_SERVER_URL:http://localhost:8080}"
-              endpoint: "${MCP_SERVER_ENDPOINT:/mcp/stream}"
+              endpoint: "${MCP_SERVER_ENDPOINT:/mcp/mcp-server}"
 
 # If --agent-enable-kafka=true:
 adapters:

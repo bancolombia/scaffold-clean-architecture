@@ -6,29 +6,7 @@ import co.com.bancolombia.factory.ModuleFactory;
 import co.com.bancolombia.factory.validations.ReactiveTypeValidation;
 import java.io.IOException;
 
-/**
- * Factory for the A2A Spring AI Agent entry-point.
- *
- * <p>Generates a full reactive agent skeleton with:
- *
- * <ul>
- *   <li>A2A domain models (SendMessageRequest, SendMessageResponse, Message, Task, Error,
- *       AgentCard)
- *   <li>ChatGateway and AgentResponseGateway ports
- *   <li>AgentChatUseCase with REST (chatAndRespond) and Kafka (chat) transport methods
- *   <li>WebFlux functional router exposing:
- *       <ul>
- *         <li>{@code POST /message:send}
- *         <li>{@code GET /.well-known/agent-card.json}
- *       </ul>
- *   <li>SpringAiChatAdapter (implements ChatGateway via Spring AI ChatClient) when MCP client is
- *       disabled
- *   <li>Optional Kafka consumer + producer (flag: agent-enable-kafka)
- * </ul>
- *
- * <p>Usage: {@code gradle generateEntryPoint --type=agent [--name=<agentName>]
- * [--agent-enable-kafka=true] [--agent-enable-mcp-client=true]}
- */
+/** Factory for the A2A Spring AI Agent entry-point. */
 public class EntryPointAgent implements ModuleFactory {
   private static final String ROLE_HYBRID = "hybrid";
 
@@ -67,15 +45,16 @@ public class EntryPointAgent implements ModuleFactory {
       builder.setupFromTemplate("entry-point/agent/spring-ai");
     }
 
-    // Generate Kafka modules (conditional)
-    if (enableKafka) {
-      builder.setupFromTemplate("entry-point/agent/kafka");
-    }
+    // Generate Kafka modules (always, since AgentChatUseCase depends on AgentResponseGateway)
+    builder.setupFromTemplate("entry-point/agent/kafka");
 
     // Generate MCP Client module (conditional)
     if (isCollaborative) {
       builder.setupFromTemplate("entry-point/agent/mcp-client");
       builder.setupFromTemplate("entry-point/agent/config");
+      if (enableSecurity) {
+        builder.setupFromTemplate("entry-point/agent/mcp-client-security");
+      }
     }
 
     // Add application.yaml properties
@@ -112,14 +91,14 @@ public class EntryPointAgent implements ModuleFactory {
     if (enableSecurity) {
       builder
           .appendToProperties("spring.security.oauth2.resourceserver.jwt")
-          .put("issuer-uri", "https://microsoftonline.com{TENANT_ID}/v2.0")
+          .put("issuer-uri", "https://login.microsoftonline.com/${TENANT_ID}/v2.0")
           .put("client-id", "${CLIENT_ID}");
-      var jwtNode = builder.appendToProperties("jwt");
-      jwtNode
-          .putArray("issuers")
-          .add("https://microsoftonline.com{TENANT_ID}/v2.0")
-          .add("https://windows.net{TENANT_ID}/");
-      jwtNode.put("json-exp-roles", "/roles");
+      builder
+          .appendToProperties("jwt")
+          .put(
+              "issuers",
+              "https://login.microsoftonline.com/${TENANT_ID}/v2.0,https://sts.windows.net/${TENANT_ID}/")
+          .put("json-exp-roles", "/roles");
     }
 
     if (isCollaborative) {
@@ -138,7 +117,7 @@ public class EntryPointAgent implements ModuleFactory {
             .put("scope", "${MCP_CLIENT_SCOPE:api://${MCP_SERVER_CLIENT_ID}/.default}");
         builder
             .appendToProperties("spring.security.oauth2.client.provider.entra")
-            .put("token-uri", "https://microsoftonline.com{TENANT_ID}/oauth2/v2.0/token");
+            .put("token-uri", "https://login.microsoftonline.com/${TENANT_ID}/oauth2/v2.0/token");
       }
     }
 
