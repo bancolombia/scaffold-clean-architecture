@@ -240,15 +240,15 @@ When `--enable-security=true` (default), the generator creates a complete OAuth2
 
 - **OAuth2 Resource Server**: Validates JWT tokens from Entra ID or any other OIDC provider
 - **Trusted Issuers (`jwt.issuers`)**: Only tokens from issuers listed in `jwt.issuers` are trusted. By default, it holds both the v2 and v1 issuers of `${TENANT_ID}` (`https://microsoftonline.com{TENANT_ID}/v2.0` and `https://windows.net{TENANT_ID}/`). For B2C or any other OIDC provider, set `spring.security.oauth2.resourceserver.jwt.issuer-uri` and list its issuers in `jwt.issuers`
-- **Accepted Audiences**: Validates exact audience (`aud`) matching only `<CLIENT_ID>` or `api://<CLIENT_ID>`. Tokens issued for a custom Application ID URI (for example, `api://contoso-mcp` or `https://contoso.com/mcp`) are rejected
+- **Accepted Audiences**: Validates exact audience (`aud`) matching only `<CLIENT_ID>` or `api://<CLIENT_ID>`. Tokens issued for a custom Application ID URI (for example, `api://contoso-mcp` or `https://contoso.com`) are rejected
 - **Required `CLIENT_ID`**: `spring.security.oauth2.resourceserver.jwt.client-id` is required—if it is blank, every token is rejected
 - **Role Extraction**: Extracts roles from JWT claims using configurable JSON path (`jwt.json-exp-roles`)
-- **Method Security**: Enables `@PreAuthorize` annotations for RBAC. Generated example tools require `@PreAuthorize("hasRole('MCP_USER')")`—create the `MCP_USER` app role in the MCP server's app registration and assign it to the calling client, otherwise tool calls will be rejected with `403 Forbidden`
+- **Method Security**: Enables `@PreAuthorize` annotations for RBAC. Generated example tools require `@PreAuthorize("hasRole('MCP_USER')")`—create the `MCP_USER` app role in the MCP server's app registration and assign it to the calling client, otherwise the tool call returns an error result with `Access Denied` (HTTP 401 is returned when the token is missing or invalid)
 - **Public Endpoints**: Actuator health and info endpoints remain public
 - **Access Denied Logging**: Explicitly logs security rejections with user and path details
 
-
 #### Audit Logging (`McpAuditAspect`)
+
 
 When `--enable-audit=true` (default), the generator creates an AOP aspect that automatically logs all MCP operations:
 

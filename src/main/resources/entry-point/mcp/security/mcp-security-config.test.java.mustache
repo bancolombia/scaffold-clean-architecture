@@ -18,9 +18,10 @@ import tools.jackson.databind.json.JsonMapper;
 class McpSecurityConfigTest {
 
     private static final String TENANT_ID = "11111111-1111-1111-1111-111111111111";
-    private static final String V2_ISSUER = "https://login.microsoftonline.com/" + TENANT_ID + "/v2.0";
+    private static final String V2_ISSUER = "https://microsoftonline.com" + TENANT_ID + "/v2.0";
     private static final String V1_ISSUER = "https://windows.net" + TENANT_ID + "/";
     private static final String CLIENT_ID = "test-client-id";
+
 
     private McpSecurityConfig config;
 
