@@ -79,6 +79,32 @@ Pitest settings and aggregation are active only when `info.solidsoft.pitest` is 
 root `plugins {}` block. The `ca --mutation=false` generator option omits that declaration from a
 new project.
 
+## Java Compilation
+
+The child convention configures the `compileJava` task of each subproject with these `javac` options:
+
+| Option                                        | Purpose                                                                                                                                                                                                                         |
+|-----------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `-parameters`                                 | Keeps method parameter names in the bytecode. Spring AI uses them to name MCP tool parameters, because `@McpToolParam` has no `name` attribute, and Spring uses them for annotations such as `@RequestParam` without an explicit name. |
+| `-Amapstruct.suppressGeneratorTimestamp=true` | Leaves the date out of MapStruct's `@Generated` annotation, so builds are reproducible. It has no effect if the project doesn't use MapStruct.                                                                                   |
+
+To add options, append them to `options.compilerArgs` with `add` (one option) or `addAll` (several).
+In the root `build.gradle` this applies them to every module:
+
+```groovy title="build.gradle"
+subprojects {
+    tasks.withType(JavaCompile).configureEach {
+        options.compilerArgs.addAll(['-Xlint:unchecked', '-Xlint:deprecation'])
+    }
+}
+```
+
+:::warning[Append to compilerArgs, don't reassign it]
+`options.compilerArgs = [...]` replaces the whole list, so it removes
+`-Amapstruct.suppressGeneratorTimestamp=true`. `-parameters` is kept, because the convention passes it
+to `javac` separately from `compilerArgs`.
+:::
+
 ## App Service Defaults
 
 The root convention applies Spring Boot to `app-service` unless the user already applied it, then

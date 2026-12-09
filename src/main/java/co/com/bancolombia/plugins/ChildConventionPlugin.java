@@ -12,6 +12,7 @@ import org.gradle.api.plugins.UnknownPluginException;
 import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.api.tasks.testing.Test;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
+import org.gradle.process.CommandLineArgumentProvider;
 import org.gradle.testing.jacoco.tasks.JacocoReport;
 
 public class ChildConventionPlugin implements Plugin<Project> {
@@ -211,11 +212,23 @@ public class ChildConventionPlugin implements Plugin<Project> {
         .withType(JavaCompile.class)
         .matching(task -> "compileJava".equals(task.getName()))
         .configureEach(
-            compileTask ->
-                compileTask
-                    .getOptions()
-                    .getCompilerArgs()
-                    .add("-Amapstruct.suppressGeneratorTimestamp=true"));
+            compileTask -> {
+              compileTask
+                  .getOptions()
+                  .getCompilerArgs()
+                  .add("-Amapstruct.suppressGeneratorTimestamp=true");
+              // A provider, unlike compilerArgs, survives projects that reassign
+              // options.compilerArgs
+              compileTask.getOptions().getCompilerArgumentProviders().add(new ParametersFlag());
+            });
+  }
+
+  /** Keeps parameter names in the bytecode, for frameworks that read them by reflection. */
+  private static final class ParametersFlag implements CommandLineArgumentProvider {
+    @Override
+    public Iterable<String> asArguments() {
+      return List.of("-parameters");
+    }
   }
 
   private boolean isPitestEnabled(Project project) {

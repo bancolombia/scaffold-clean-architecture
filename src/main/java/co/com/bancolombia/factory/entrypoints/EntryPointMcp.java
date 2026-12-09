@@ -1,7 +1,5 @@
 package co.com.bancolombia.factory.entrypoints;
 
-import static co.com.bancolombia.Constants.MainFiles.APP_BUILD_GRADLE;
-
 import co.com.bancolombia.exceptions.CleanException;
 import co.com.bancolombia.factory.ModuleBuilder;
 import co.com.bancolombia.factory.ModuleFactory;
@@ -16,19 +14,6 @@ public class EntryPointMcp implements ModuleFactory {
       "spring.ai.mcp.server.capabilities";
   private static final String ALLOWED_ORIGINS = "allowed-origins";
   private static final String MCP_INSPECTOR_ORIGIN = "http://localhost:6274";
-  private static final String JAVA_COMPILE_PARAMETERS_SENTINEL =
-      "options.compilerArgs += '-parameters'";
-  private static final String JAVA_COMPILE_PARAMETERS_BLOCK =
-      String.join(
-          "\n",
-          "",
-          "    doFirst {",
-          "        if (!options.compilerArgs.contains('-parameters')) {",
-          "            options.compilerArgs += '-parameters'",
-          "        }",
-          "    }");
-  private static final String JAVA_COMPILE_OPTIONS_REGEX =
-      "(options\\.compilerArgs\\s*=\\s*\\[[^]]*])";
 
   @Override
   public void buildModule(ModuleBuilder builder) throws IOException, CleanException {
@@ -117,17 +102,6 @@ public class EntryPointMcp implements ModuleFactory {
 
     // Request timeout
     builder.appendToProperties(SPRING_AI_MCP_SERVER).put("request-timeout", "30s");
-
-    // Add -parameters flag for JavaCompile to expose param names for MCP Tools
-    builder.updateFile(
-        APP_BUILD_GRADLE,
-        content -> {
-          if (content.contains(JAVA_COMPILE_PARAMETERS_SENTINEL)) {
-            return content;
-          }
-          return content.replaceAll(
-              JAVA_COMPILE_OPTIONS_REGEX, "$1" + JAVA_COMPILE_PARAMETERS_BLOCK);
-        });
   }
 
   // cors.allowed-origins is shared with the other web entry points, so keep any existing value

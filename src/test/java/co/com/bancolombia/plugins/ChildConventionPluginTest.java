@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.stream.Collectors;
 import org.gradle.api.Project;
 import org.gradle.api.artifacts.Dependency;
+import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.api.tasks.testing.junitplatform.JUnitPlatformOptions;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.Test;
@@ -65,5 +66,38 @@ class ChildConventionPluginTest {
                 List.of(
                     "-XX:+AllowRedefinitionToAddDeleteMethods", "-XX:+EnableDynamicAgentLoading")));
     assertEquals("true", test.getSystemProperties().get("jdk.attach.allowAttachSelf"));
+  }
+
+  @Test
+  void shouldCompileJavaWithParametersFlag() {
+    // Arrange
+    Project child = ProjectBuilder.builder().withName("mcp-server").build();
+    child.getExtensions().getExtraProperties().set("javaVersion", 21);
+
+    // Act
+    child.getPluginManager().apply(ChildConventionPlugin.class);
+
+    // Assert
+    JavaCompile compileJava = (JavaCompile) child.getTasks().getByName("compileJava");
+    assertTrue(
+        compileJava
+            .getOptions()
+            .getAllCompilerArgs()
+            .containsAll(List.of("-Amapstruct.suppressGeneratorTimestamp=true", "-parameters")));
+  }
+
+  @Test
+  void shouldKeepParametersFlagWhenProjectReassignsCompilerArgs() {
+    // Arrange
+    Project child = ProjectBuilder.builder().withName("app-service").build();
+    child.getExtensions().getExtraProperties().set("javaVersion", 21);
+    child.getPluginManager().apply(ChildConventionPlugin.class);
+    JavaCompile compileJava = (JavaCompile) child.getTasks().getByName("compileJava");
+
+    // Act
+    compileJava.getOptions().setCompilerArgs(List.of("-Xlint:none"));
+
+    // Assert
+    assertTrue(compileJava.getOptions().getAllCompilerArgs().contains("-parameters"));
   }
 }
