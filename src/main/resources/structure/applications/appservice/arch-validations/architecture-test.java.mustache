@@ -29,6 +29,7 @@ import org.springframework.stereotype.Service;
 {{#hasSpringWeb}}
 import org.springframework.web.bind.annotation.RestController;
 {{/hasSpringWeb}}
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
@@ -77,14 +78,20 @@ class ArchitectureTest {
         try {
             JsonMapper mapper = JsonMapper.builder().build();
             List.of({{{modulePaths}}}).forEach(path -> {
+                Path report = Path.of(path, "build/issues.json");
                 try {
-                    Files.write(Path.of(path, "build/issues.json"), mapper.writeValueAsBytes(issues.getOrDefault(path, new Utils.IssuesReport())));
-                } catch (IOException e) {
-                    log.log(Level.WARNING, e.getMessage());
+                    // The root project has no build directory after a clean. A module that no longer
+                    // exists is not recreated: writing its report fails and is logged
+                    if (Files.isDirectory(Path.of(path))) {
+                        Files.createDirectories(report.getParent());
+                    }
+                    Files.write(report, mapper.writeValueAsBytes(issues.getOrDefault(path, new Utils.IssuesReport())));
+                } catch (IOException | JacksonException e) {
+                    log.log(Level.WARNING, e, () -> "Unable to write the architecture issues report " + report);
                 }
             });
         } catch (Exception e) {
-            log.log(Level.WARNING, e.getMessage());
+            log.log(Level.WARNING, "Unable to export the architecture issues reports", e);
         }
     }
 
