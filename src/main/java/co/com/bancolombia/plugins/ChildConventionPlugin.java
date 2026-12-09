@@ -6,9 +6,13 @@ import java.util.List;
 import org.gradle.api.JavaVersion;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
+import org.gradle.api.artifacts.Configuration;
 import org.gradle.api.artifacts.dsl.DependencyHandler;
 import org.gradle.api.plugins.JavaPluginExtension;
 import org.gradle.api.plugins.UnknownPluginException;
+import org.gradle.api.provider.Provider;
+import org.gradle.api.tasks.Input;
+import org.gradle.api.tasks.SourceSetContainer;
 import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.api.tasks.testing.Test;
 import org.gradle.jvm.toolchain.JavaLanguageVersion;
@@ -206,27 +210,63 @@ public class ChildConventionPlugin implements Plugin<Project> {
         });
   }
 
+  // Each source set's compile task gets -parameters, as the Spring Boot plugin does, and the
+  // MapStruct option when that source set's annotation processors include MapStruct
   private void configureCompilerArgs(Project project) {
     project
-        .getTasks()
-        .withType(JavaCompile.class)
-        .matching(task -> "compileJava".equals(task.getName()))
+        .getExtensions()
+        .getByType(SourceSetContainer.class)
         .configureEach(
-            compileTask -> {
-              compileTask
-                  .getOptions()
-                  .getCompilerArgs()
-                  .add("-Amapstruct.suppressGeneratorTimestamp=true");
-              // A provider, unlike compilerArgs, survives projects that reassign
-              // options.compilerArgs
-              compileTask.getOptions().getCompilerArgumentProviders().add(new ParametersFlag());
+            sourceSet -> {
+              Provider<Boolean> mapstructProcessor =
+                  project
+                      .getConfigurations()
+                      .named(sourceSet.getAnnotationProcessorConfigurationName())
+                      .map(ChildConventionPlugin::declaresMapstructProcessor);
+              project
+                  .getTasks()
+                  .named(sourceSet.getCompileJavaTaskName(), JavaCompile.class)
+                  .configure(
+                      compileTask ->
+                          // A provider, unlike compilerArgs, survives projects that reassign
+                          // options.compilerArgs
+                          compileTask
+                              .getOptions()
+                              .getCompilerArgumentProviders()
+                              .add(new ConventionCompilerArgs(mapstructProcessor)));
             });
   }
 
-  /** Keeps parameter names in the bytecode, for frameworks that read them by reflection. */
-  private static final class ParametersFlag implements CommandLineArgumentProvider {
+  private static boolean declaresMapstructProcessor(Configuration configuration) {
+    return configuration.getAllDependencies().stream()
+        .anyMatch(
+            dependency ->
+                "org.mapstruct".equals(dependency.getGroup())
+                    && "mapstruct-processor".equals(dependency.getName()));
+  }
+
+  /**
+   * Keeps parameter names in the bytecode, for frameworks that read them by reflection, and makes
+   * MapStruct's output reproducible. The MapStruct option is only passed when its processor is
+   * declared: javac warns about options that no processor recognizes.
+   */
+  private static final class ConventionCompilerArgs implements CommandLineArgumentProvider {
+    private final Provider<Boolean> mapstructProcessor;
+
+    private ConventionCompilerArgs(Provider<Boolean> mapstructProcessor) {
+      this.mapstructProcessor = mapstructProcessor;
+    }
+
+    @Input
+    public Provider<Boolean> getMapstructProcessor() {
+      return mapstructProcessor;
+    }
+
     @Override
     public Iterable<String> asArguments() {
+      if (Boolean.TRUE.equals(mapstructProcessor.get())) {
+        return List.of("-parameters", "-Amapstruct.suppressGeneratorTimestamp=true");
+      }
       return List.of("-parameters");
     }
   }

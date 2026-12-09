@@ -81,12 +81,13 @@ new project.
 
 ## Java Compilation
 
-The child convention configures the `compileJava` task of each subproject with these `javac` options:
+The child convention adds these `javac` options to the Java compile tasks of each subproject. It passes
+them separately from `options.compilerArgs`, so they are kept even if a build script reassigns that list:
 
 | Option                                        | Purpose                                                                                                                                                                                                                         |
 |-----------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `-parameters`                                 | Keeps method parameter names in the bytecode. Spring AI uses them to name MCP tool parameters, because `@McpToolParam` has no `name` attribute, and Spring uses them for annotations such as `@RequestParam` without an explicit name. |
-| `-Amapstruct.suppressGeneratorTimestamp=true` | Leaves the date out of MapStruct's `@Generated` annotation, so builds are reproducible. It has no effect if the project doesn't use MapStruct.                                                                                   |
+| `-parameters`                                 | Keeps method parameter names in the bytecode, in main and test sources. Spring AI uses them to name MCP tool parameters, because `@McpToolParam` has no `name` attribute, and Spring uses them for annotations such as `@RequestParam` without an explicit name. |
+| `-Amapstruct.suppressGeneratorTimestamp=true` | Leaves the date out of MapStruct's `@Generated` annotation, so builds are reproducible. Only added to a compile task whose processor configuration declares `org.mapstruct:mapstruct-processor` directly: `annotationProcessor` for `compileJava`, `testAnnotationProcessor` for `compileTestJava`, because `javac` warns about options that no processor recognizes. If MapStruct reaches the processor path another way, for example transitively, add the option with `options.compilerArgs.add(...)`. |
 
 To add options, append them to `options.compilerArgs` with `add` (one option) or `addAll` (several).
 In the root `build.gradle` this applies them to every module:
@@ -100,9 +101,8 @@ subprojects {
 ```
 
 :::warning[Append to compilerArgs, don't reassign it]
-`options.compilerArgs = [...]` replaces the whole list, so it removes
-`-Amapstruct.suppressGeneratorTimestamp=true`. `-parameters` is kept, because the convention passes it
-to `javac` separately from `compilerArgs`.
+`options.compilerArgs = [...]` replaces the whole list, so it removes the options that other plugins or
+build scripts added to it.
 :::
 
 ## App Service Defaults

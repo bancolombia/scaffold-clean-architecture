@@ -1,6 +1,7 @@
 package co.com.bancolombia.plugins;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,6 +16,8 @@ import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.Test;
 
 class ChildConventionPluginTest {
+  private static final String PARAMETERS = "-parameters";
+  private static final String MAPSTRUCT_TIMESTAMP = "-Amapstruct.suppressGeneratorTimestamp=true";
 
   @Test
   void shouldApplyCorePluginsAndReactiveDependenciesWhenEnabled() {
@@ -69,7 +72,7 @@ class ChildConventionPluginTest {
   }
 
   @Test
-  void shouldCompileJavaWithParametersFlag() {
+  void shouldCompileJavaWithParametersFlagAndWithoutMapstructOptionByDefault() {
     // Arrange
     Project child = ProjectBuilder.builder().withName("mcp-server").build();
     child.getExtensions().getExtraProperties().set("javaVersion", 21);
@@ -78,26 +81,90 @@ class ChildConventionPluginTest {
     child.getPluginManager().apply(ChildConventionPlugin.class);
 
     // Assert
-    JavaCompile compileJava = (JavaCompile) child.getTasks().getByName("compileJava");
-    assertTrue(
-        compileJava
-            .getOptions()
-            .getAllCompilerArgs()
-            .containsAll(List.of("-Amapstruct.suppressGeneratorTimestamp=true", "-parameters")));
+    List<String> compilerArgs = compileJavaArgs(child);
+    assertTrue(compilerArgs.contains(PARAMETERS));
+    assertFalse(compilerArgs.contains(MAPSTRUCT_TIMESTAMP));
   }
 
   @Test
-  void shouldKeepParametersFlagWhenProjectReassignsCompilerArgs() {
+  void shouldAddMapstructOptionWhenMapstructProcessorIsPresent() {
+    // Arrange
+    Project child = ProjectBuilder.builder().withName("jpa-repository").build();
+    child.getExtensions().getExtraProperties().set("javaVersion", 21);
+
+    // Act
+    child.getPluginManager().apply(ChildConventionPlugin.class);
+    addMapstructProcessor(child);
+
+    // Assert
+    assertTrue(compileJavaArgs(child).containsAll(List.of(PARAMETERS, MAPSTRUCT_TIMESTAMP)));
+  }
+
+  @Test
+  void shouldKeepConventionOptionsWhenProjectReassignsCompilerArgs() {
     // Arrange
     Project child = ProjectBuilder.builder().withName("app-service").build();
     child.getExtensions().getExtraProperties().set("javaVersion", 21);
     child.getPluginManager().apply(ChildConventionPlugin.class);
+    addMapstructProcessor(child);
     JavaCompile compileJava = (JavaCompile) child.getTasks().getByName("compileJava");
 
     // Act
     compileJava.getOptions().setCompilerArgs(List.of("-Xlint:none"));
 
     // Assert
-    assertTrue(compileJava.getOptions().getAllCompilerArgs().contains("-parameters"));
+    assertTrue(
+        compileJavaArgs(child)
+            .containsAll(List.of("-Xlint:none", PARAMETERS, MAPSTRUCT_TIMESTAMP)));
+  }
+
+  @Test
+  void shouldCompileTestJavaWithParametersFlagOnly() {
+    // Arrange
+    Project child = ProjectBuilder.builder().withName("reactive-web").build();
+    child.getExtensions().getExtraProperties().set("javaVersion", 21);
+
+    // Act
+    child.getPluginManager().apply(ChildConventionPlugin.class);
+    addMapstructProcessor(child);
+
+    // Assert
+    List<String> compilerArgs =
+        ((JavaCompile) child.getTasks().getByName("compileTestJava"))
+            .getOptions()
+            .getAllCompilerArgs();
+    assertTrue(compilerArgs.contains(PARAMETERS));
+    assertFalse(compilerArgs.contains(MAPSTRUCT_TIMESTAMP));
+  }
+
+  @Test
+  void shouldAddMapstructOptionToCompileTestJavaWhenTestProcessorIsPresent() {
+    // Arrange
+    Project child = ProjectBuilder.builder().withName("reactive-web").build();
+    child.getExtensions().getExtraProperties().set("javaVersion", 21);
+
+    // Act
+    child.getPluginManager().apply(ChildConventionPlugin.class);
+    child
+        .getDependencies()
+        .add("testAnnotationProcessor", "org.mapstruct:mapstruct-processor:1.6.3");
+
+    // Assert
+    assertTrue(
+        ((JavaCompile) child.getTasks().getByName("compileTestJava"))
+            .getOptions()
+            .getAllCompilerArgs()
+            .containsAll(List.of(PARAMETERS, MAPSTRUCT_TIMESTAMP)));
+    assertFalse(compileJavaArgs(child).contains(MAPSTRUCT_TIMESTAMP));
+  }
+
+  private static void addMapstructProcessor(Project project) {
+    project.getDependencies().add("annotationProcessor", "org.mapstruct:mapstruct-processor:1.6.3");
+  }
+
+  private static List<String> compileJavaArgs(Project project) {
+    return ((JavaCompile) project.getTasks().getByName("compileJava"))
+        .getOptions()
+        .getAllCompilerArgs();
   }
 }
