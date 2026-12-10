@@ -3,6 +3,7 @@ package {{package}}.mcp.audit;
 {{#mcp-enable-security}}
 import java.util.List;
 {{/mcp-enable-security}}
+import java.util.regex.Pattern;
 {{#lombok}}
 import lombok.extern.slf4j.Slf4j;
 {{/lombok}}
@@ -53,6 +54,8 @@ public class McpAuditAspect {
     {{/mcp-enable-security}}
     private static final int MAX_LOGGED_ARGS = 3;
     private static final int MAX_ARG_LENGTH = 50;
+    // Control, format (such as bidi overrides) and line separator characters
+    private static final Pattern UNSAFE_LOG_CHARS = Pattern.compile("[\\p{Cc}\\p{Cf}\\u2028\\u2029]");
 
     @Around("@annotation(org.springframework.ai.mcp.annotation.McpTool)")
     public Object auditToolCall(ProceedingJoinPoint joinPoint) throws Throwable {
@@ -109,9 +112,14 @@ public class McpAuditAspect {
 
     private static void logFailure(String mcpType, String clientId, String className, String methodName,
                                    long startTime, Throwable error) {
+        // Only the exception type: its message may repeat values the client sent
         log.error("❌ [AUDIT] {} fallido | Client: {} | Método: {}.{} | Tiempo: {}ms | Error: {}",
                 mcpType, clientId, className, methodName, System.currentTimeMillis() - startTime,
-                sanitize(error.getMessage()));
+                error.getClass().getName());
+        if (log.isDebugEnabled()) {
+            log.debug("[AUDIT] {} {}.{} | Error message: {}", mcpType, className, methodName,
+                    sanitize(error.getMessage()));
+        }
     }
 
     {{#mcp-enable-security}}
@@ -120,7 +128,7 @@ public class McpAuditAspect {
         // ServerSecurityContextRepository
         return ReactiveSecurityContextHolder.getContext()
                 .flatMap(context -> Mono.justOrEmpty(context.getAuthentication()))
-                .map(this::extractClientId)
+                .mapNotNull(this::extractClientId)
                 .defaultIfEmpty(ANONYMOUS);
     }
 
@@ -147,7 +155,9 @@ public class McpAuditAspect {
             }
         }
 
-        return auth.getName();
+        // Blank or null when the token has no subject: audited as anonymous
+        String name = auth.getName();
+        return name == null || name.isBlank() ? null : name;
     }
     {{/mcp-enable-security}}
     {{^mcp-enable-security}}
@@ -170,7 +180,7 @@ public class McpAuditAspect {
             if (i > 0) {
                 sb.append(", ");
             }
-            String value = sanitize(String.valueOf(args[i]));
+            String value = sanitize(toLogString(args[i]));
             sb.append(value.length() > MAX_ARG_LENGTH ? value.substring(0, MAX_ARG_LENGTH) + "..." : value);
         }
 
@@ -181,7 +191,15 @@ public class McpAuditAspect {
         return sb.append("]").toString();
     }
 
+    private static String toLogString(Object arg) {
+        try {
+            return String.valueOf(arg);
+        } catch (RuntimeException e) {
+            return "<unprintable>";
+        }
+    }
+
     private static String sanitize(String value) {
-        return value == null ? null : value.replaceAll("[\\p{Cntrl}\\u0085\\u2028\\u2029]", " ");
+        return value == null ? null : UNSAFE_LOG_CHARS.matcher(value).replaceAll(" ");
     }
 }

@@ -81,6 +81,27 @@ class McpAuditAspectTest {
         assertThat(output).contains("llamado por: anonymous").contains("exitoso | Client: anonymous");
     }
 
+    @Test
+    void auditToolCall_withTokenWithoutClientClaims(CapturedOutput output) throws Throwable {
+        mockCall(new Object[]{});
+        when(joinPoint.proceed()).thenReturn(Mono.just("Result"));
+
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "none")
+                .claim("scope", "mcp")
+                .build();
+
+        Mono<Object> result = ((Mono<Object>) aspect.auditToolCall(joinPoint))
+                .contextWrite(ReactiveSecurityContextHolder.withSecurityContext(
+                        Mono.just(new SecurityContextImpl(new JwtAuthenticationToken(jwt)))));
+
+        StepVerifier.create(result)
+                .expectNext("Result")
+                .verifyComplete();
+
+        assertThat(output).contains("llamado por: anonymous");
+    }
+
 {{/mcp-enable-security}}
     @Test
     void auditToolCall_withoutSecurityContext(CapturedOutput output) throws Throwable {
@@ -139,7 +160,25 @@ class McpAuditAspectTest {
         assertSame(error, thrown);
         assertThat(output)
                 .contains("fallido | Client: {{#mcp-enable-security}}unknown{{/mcp-enable-security}}{{^mcp-enable-security}}anonymous{{/mcp-enable-security}}")
-                .contains("Error: invalid argument");
+                .contains("Error: java.lang.IllegalArgumentException");
+        // The exception message may repeat values the client sent
+        assertThat(output.getAll().lines().filter(line -> line.contains("fallido")))
+                .isNotEmpty()
+                .noneMatch(line -> line.contains("invalid argument"));
+    }
+
+    @Test
+    void formatArgs_removesUnicodeControlCharactersAndUnprintableValues() {
+        Object unprintable = new Object() {
+            @Override
+            public String toString() {
+                throw new IllegalStateException("lazy field");
+            }
+        };
+
+        String formatted = McpAuditAspect.formatArgs(new Object[]{"a\u009Bb\u202Ec\u2028d", unprintable});
+
+        assertThat(formatted).isEqualTo("[a b c d, <unprintable>]");
     }
 
     private void mockCall(Object[] args) {
