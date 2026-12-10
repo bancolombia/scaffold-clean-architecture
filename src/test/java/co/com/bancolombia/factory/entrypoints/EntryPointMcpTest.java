@@ -82,12 +82,20 @@ class EntryPointMcpTest {
   }
 
   @Test
-  void shouldKeepExistingJwtIssuers() throws IOException, CleanException {
+  void shouldKeepExistingJwtSettings() throws IOException, CleanException {
     builder.addParam("mcp-enable-security", true);
+    builder
+        .appendToProperties("spring.security.oauth2.resourceserver.jwt")
+        .put("issuer-uri", "https://contoso.b2clogin.com/tid/v2.0/")
+        .put("client-id", "b2c-client-id");
     builder.appendToProperties("jwt").put("issuers", "https://contoso.b2clogin.com/tid/v2.0/");
 
     entryPointMcp.buildModule(builder);
 
+    var resourceServerJwt = builder.appendToProperties("spring.security.oauth2.resourceserver.jwt");
+    assertEquals(
+        "https://contoso.b2clogin.com/tid/v2.0/", resourceServerJwt.path("issuer-uri").asString());
+    assertEquals("b2c-client-id", resourceServerJwt.path("client-id").asString());
     assertEquals(
         "https://contoso.b2clogin.com/tid/v2.0/",
         builder.appendToProperties("jwt").path("issuers").asString());
