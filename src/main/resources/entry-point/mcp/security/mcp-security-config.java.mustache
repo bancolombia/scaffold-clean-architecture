@@ -23,6 +23,8 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
+import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
 import org.springframework.security.oauth2.jwt.ReactiveJwtDecoder;
@@ -34,7 +36,6 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
-
 {{#lombok}}
 @Slf4j
 {{/lombok}}
@@ -45,15 +46,18 @@ public class McpSecurityConfig {
 
     private static final String ROLE_PREFIX = "ROLE_";
     private final String issuerUri;
+    private final List<String> issuers;
     private final String clientId;
     private final String jsonExpRoles;
     private final JsonMapper mapper;
 
     public McpSecurityConfig(
             @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri,
+            @Value("${jwt.issuers}") List<String> issuers,
             @Value("${spring.security.oauth2.resourceserver.jwt.client-id}") String clientId,
             @Value("${jwt.json-exp-roles}") String jsonExpRoles, JsonMapper mapper) {
         this.issuerUri = issuerUri;
+        this.issuers = issuers;
         this.clientId = clientId;
         this.jsonExpRoles = jsonExpRoles;
         this.mapper = mapper;
@@ -104,57 +108,47 @@ public class McpSecurityConfig {
         log.info("Configurando JWT Decoder con issuer: {}", issuerUri);
         {{/lombok}}
 
-        // Crear el decoder usando el issuer URI
         var jwtDecoder = NimbusReactiveJwtDecoder.withIssuerLocation(issuerUri).build();
+        jwtDecoder.setJwtValidator(jwtValidator());
 
-        // 1. Usar validadores por defecto de Spring (timestamp, etc.) pero SIN issuer
-        // estricto
-        var defaultValidator = JwtValidators.createDefault();
+        return jwtDecoder;
+    }
 
-        // 2. Custom Validator para Audience y AppID (flexible para Graph/Azure AD)
+    OAuth2TokenValidator<Jwt> jwtValidator() {
+        // 1. Mantener validación estándar de Spring y verificar la lista de issuers de confianza
+        var issuerValidator = new JwtClaimValidator<String>(JwtClaimNames.ISS, issuers::contains);
+        var defaultValidator = new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefault(),
+                issuerValidator);
+
+        // 2. Custom Validator para Audience ('aud') exacto (soporta Entra ID v2 y v1 api://)
         OAuth2TokenValidator<Jwt> customValidator = jwt -> {
             if (clientId == null || clientId.isBlank()) {
-                return OAuth2TokenValidatorResult.success();
+                return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token",
+                        "Client ID no configurado para validar la audiencia del token", null));
             }
 
-            // Validar Audience ('aud')
             List<String> audience = jwt.getAudience();
-            if (audience != null) {
-                for (String aud : audience) {
-                    if (aud.contains(clientId)) {
-                        {{#lombok}}
-                        log.debug("Token aceptado por 'aud': {}", aud);
-                        {{/lombok}}
-                        return OAuth2TokenValidatorResult.success();
-                    }
-                }
-            }
-
-            // Validar App ID ('appid') - Fallback
-            String appid = jwt.getClaimAsString("appid");
-            if (clientId.equals(appid)) {
+            String expectedV1Audience = "api://" + clientId;
+            if (audience != null
+                    && (audience.contains(clientId) || audience.contains(expectedV1Audience))) {
                 {{#lombok}}
-                log.debug("Token aceptado por 'appid': {}", clientId);
+                log.debug("Token aceptado por 'aud': {}", audience);
                 {{/lombok}}
                 return OAuth2TokenValidatorResult.success();
             }
 
             {{#lombok}}
             log.warn(
-                    "Token rechazado por mismatch. Esperado ClientID: {}. Recibido aud: {}, appid: {}",
+                    "Token rechazado por mismatch. Esperado ClientID: {}. Recibido aud: {}",
                     clientId,
-                    audience, appid);
+                    audience);
             {{/lombok}}
             return OAuth2TokenValidatorResult.failure(new OAuth2Error("invalid_token",
-                    "El token no está destinado a esta aplicación (aud/appid mismatch)", null));
+                    "El token no está destinado a esta aplicación (aud mismatch)", null));
         };
 
-        // 3. Combinar validadores
-        var combinedValidator = new DelegatingOAuth2TokenValidator<>(defaultValidator,
-                customValidator);
-        jwtDecoder.setJwtValidator(combinedValidator);
-
-        return jwtDecoder;
+        return new DelegatingOAuth2TokenValidator<>(defaultValidator, customValidator);
     }
 
     @Bean
@@ -169,8 +163,14 @@ public class McpSecurityConfig {
         try {
             var json = mapper.writeValueAsString(claims);
             var chunk = mapper.readTree(json).at(jsonExpRoles);
+            if (chunk.isMissingNode() || chunk.isNull()) {
+                return List.of();
+            }
             List<String> roles = mapper.readerFor(new TypeReference<List<String>>() {
             }).readValue(chunk);
+            if (roles == null) {
+                return List.of();
+            }
 
             return roles.stream()
                     .map(role -> new SimpleGrantedAuthority(ROLE_PREFIX + role))

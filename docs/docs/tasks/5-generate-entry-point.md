@@ -221,6 +221,7 @@ spring:
           client-id: ${CLIENT_ID}
 
 jwt:
+  issuers: "https://login.microsoftonline.com/${TENANT_ID}/v2.0,https://sts.windows.net/${TENANT_ID}/"  # Trusted issuers, kept if already defined
   json-exp-roles: /roles  # JSON path for role extraction
 
 cors:
@@ -238,10 +239,13 @@ origins of each environment there; wildcards are not used because credentials ar
 
 When `--enable-security=true` (default), the generator creates a complete OAuth2/Entra ID security configuration:
 
-- **OAuth2 Resource Server**: Validates JWT tokens from Entra ID
-- **JWT Validation**: Validates audience (`aud`), app ID (`appid`), and issuer
-- **Role Extraction**: Extracts roles from JWT claims using configurable JSON path
-- **Method Security**: Enables `@PreAuthorize` annotations for RBAC
+- **OAuth2 Resource Server**: Validates JWT tokens from Entra ID or any other OIDC provider
+- **Trusted Issuers (`jwt.issuers`)**: Only tokens from issuers listed in `jwt.issuers` are trusted. By default, it holds both the v2 and v1 issuers of `${TENANT_ID}`: `https://login.microsoftonline.com/${TENANT_ID}/v2.0,https://sts.windows.net/${TENANT_ID}/`. For B2C or any other OIDC provider, set `spring.security.oauth2.resourceserver.jwt.issuer-uri` and set `jwt.issuers` to its issuers as a single comma-separated value. Don't use a YAML list: `@Value` can't bind it, so no issuer would match and every token would be rejected
+- **Accepted Audiences**: Validates exact audience (`aud`) matching only `<CLIENT_ID>` or `api://<CLIENT_ID>`. Tokens issued for a custom Application ID URI are rejected
+- **Required `CLIENT_ID`**: `spring.security.oauth2.resourceserver.jwt.client-id` is required—if it is blank, every token is rejected
+- **Existing values are kept**: running the generator again keeps `issuer-uri`, `client-id` and `jwt.issuers` if they are already defined
+- **Role Extraction**: Extracts roles from JWT claims using configurable JSON path (`jwt.json-exp-roles`)
+- **Method Security**: Enables `@PreAuthorize` annotations for RBAC. Generated example tools require `@PreAuthorize("hasRole('MCP_USER')")`—create the `MCP_USER` app role in the MCP server's app registration and assign it to the calling client, otherwise the tool call returns an error result with `Access Denied` (HTTP 401 is returned when the token is missing or invalid)
 - **Public Endpoints**: Actuator health and info endpoints remain public
 - **Access Denied Logging**: Explicitly logs security rejections with user and path details
 
@@ -249,9 +253,9 @@ When `--enable-security=true` (default), the generator creates a complete OAuth2
 
 When `--enable-audit=true` (default), the generator creates an AOP aspect that automatically logs all MCP operations:
 
-- **What is audited**: All calls to `@Tool`, `@McpResource`, and `@McpPrompt` methods
+- **What is audited**: All calls to `@McpTool`, `@McpResource`, and `@McpPrompt` methods
 - **Information logged**:
-  - **Who**: Client ID extracted from JWT token (`appid`, `azp`, or `aud`)
+  - **Who**: Client ID extracted from JWT token (`appid`, `azp`, or `aud`). With `--enable-security=false`, it is always logged as `anonymous`
   - **What**: Class, method name, and arguments
   - **When**: Timestamp (automatic via logging framework)
   - **Result**: Success or failure

@@ -77,14 +77,19 @@ public class EntryPointMcp implements ModuleFactory {
     builder.appendToProperties(SPRING_AI_MCP_SERVER).put("instructions", instructions);
 
     if (enableSecurity) {
-      // Add placeholders for Entra ID configuration
-      builder
-          .appendToProperties("spring.security.oauth2.resourceserver.jwt")
-          .put("issuer-uri", "https://login.microsoftonline.com/${TENANT_ID}/v2.0");
-      builder
-          .appendToProperties("spring.security.oauth2.resourceserver.jwt")
-          .put("client-id", "${CLIENT_ID}");
-      builder.appendToProperties("jwt").put("json-exp-roles", "/roles");
+      // Add placeholders for Entra ID configuration, keeping values customized for other OIDC
+      // providers (for example, B2C)
+      ObjectNode resourceServerJwt =
+          builder.appendToProperties("spring.security.oauth2.resourceserver.jwt");
+      putIfAbsent(
+          resourceServerJwt, "issuer-uri", "https://login.microsoftonline.com/${TENANT_ID}/v2.0");
+      putIfAbsent(resourceServerJwt, "client-id", "${CLIENT_ID}");
+      ObjectNode jwt = builder.appendToProperties("jwt");
+      putIfAbsent(
+          jwt,
+          "issuers",
+          "https://login.microsoftonline.com/${TENANT_ID}/v2.0,https://sts.windows.net/${TENANT_ID}/");
+      jwt.put("json-exp-roles", "/roles");
     }
 
     // Streamable HTTP endpoint
@@ -106,9 +111,12 @@ public class EntryPointMcp implements ModuleFactory {
 
   // cors.allowed-origins is shared with the other web entry points, so keep any existing value
   private static void addCorsAllowedOrigins(ModuleBuilder builder) {
-    ObjectNode cors = builder.appendToProperties("cors");
-    if (!cors.has(ALLOWED_ORIGINS)) {
-      cors.put(ALLOWED_ORIGINS, MCP_INSPECTOR_ORIGIN);
+    putIfAbsent(builder.appendToProperties("cors"), ALLOWED_ORIGINS, MCP_INSPECTOR_ORIGIN);
+  }
+
+  private static void putIfAbsent(ObjectNode node, String key, String value) {
+    if (!node.has(key)) {
+      node.put(key, value);
     }
   }
 }
