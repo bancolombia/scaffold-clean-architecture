@@ -257,16 +257,16 @@ When `--enable-audit=true` (default), the generator creates an AOP aspect that a
 - **What is audited**: All calls to `@McpTool`, `@McpResource`, and `@McpPrompt` methods
 - **Information logged**:
   - **Who**: Client ID extracted from JWT token (`appid`, `azp`, or `aud`). With `--enable-security=false`, it is always logged as `anonymous`
-  - **What**: Class, method name, and arguments
+  - **What**: Class, method name, and number of arguments. Argument values are logged only at `DEBUG` level, with control and formatting characters such as line breaks and bidirectional overrides replaced, because clients may send tokens or personal data to the tools
   - **When**: Timestamp (automatic via logging framework)
-  - **Result**: Success or failure
+  - **Result**: Success or failure. A failure is logged with the exception type; its message, which may repeat values the client sent, is logged only at `DEBUG`. A tool that throws before returning its `Mono` is logged as failed with client `unknown` (`anonymous` without security), because the security context is only available inside the reactive flow, and the exception is rethrown unchanged
   - **Performance**: Execution time in milliseconds
 - **Reactive Support**: Integrates seamlessly with `Mono` return types
 - **Security Context**: Extracts authentication details from `ReactiveSecurityContextHolder`
 
 **Example audit log output:**
 ```
-📊 [AUDIT] TOOL llamado por: a1b2c3d4-client-id | Método: ExampleTool.echo | Args: ["hello"]
+📊 [AUDIT] TOOL llamado por: a1b2c3d4-client-id | Método: ExampleTool.echo | Args count: 1
 ✅ [AUDIT] TOOL exitoso | Client: a1b2c3d4-client-id | Método: ExampleTool.echo | Tiempo: 45ms
 ```
 

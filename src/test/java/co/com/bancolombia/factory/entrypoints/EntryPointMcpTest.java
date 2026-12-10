@@ -153,6 +153,10 @@ class EntryPointMcpTest {
         auditAspect.contains(
             "@Around(\"@annotation(org.springframework.ai.mcp.annotation.McpTool)\")"));
     assertFalse(auditAspect.contains("org.springframework.ai.tool.annotation.Tool"));
+    assertTrue(auditAspect.contains("{@code @McpTool}"));
+    assertFalse(auditAspect.contains(" * @McpTool"));
+    assertEquals(
+        enableSecurity, auditAspect.contains("Mono.justOrEmpty(context.getAuthentication())"));
     assertTrue(
         builder
             .readFile(MCP_TEST_DIR + "/audit/McpAuditPointcutTest.java")
@@ -177,7 +181,7 @@ class EntryPointMcpTest {
 
     String auditAspect = builder.readFile(MCP_DIR + "/audit/McpAuditAspect.java");
     assertFalse(auditAspect.contains("ReactiveSecurityContextHolder"));
-    assertTrue(auditAspect.contains("Mono.just(\"anonymous\")"));
+    assertTrue(auditAspect.contains("return Mono.just(ANONYMOUS);"));
 
     String exampleTool = builder.readFile(MCP_DIR + "/tools/ExampleTool.java");
     assertFalse(exampleTool.contains("@PreAuthorize"));

@@ -1,5 +1,8 @@
 package {{package}}.mcp.audit;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -11,6 +14,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 {{#mcp-enable-security}}
 import org.springframework.security.core.context.ReactiveSecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextImpl;
@@ -20,7 +25,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
-@ExtendWith(MockitoExtension.class)
+@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class McpAuditAspectTest {
 
     @Mock
@@ -38,60 +43,148 @@ class McpAuditAspectTest {
 
 {{#mcp-enable-security}}
     @Test
-    void auditToolCall_withSecurityContext() throws Throwable {
-        // Arrange
-        when(joinPoint.getSignature()).thenReturn(methodSignature);
-        when(methodSignature.getName()).thenReturn("testTool");
-        when(joinPoint.getArgs()).thenReturn(new Object[]{"arg1"});
-        when(joinPoint.getTarget()).thenReturn(this);
+    void auditToolCall_withSecurityContext(CapturedOutput output) throws Throwable {
+        mockCall(new Object[]{"arg1"});
         when(joinPoint.proceed()).thenReturn(Mono.just("Result"));
 
         Jwt jwt = Jwt.withTokenValue("token")
                 .header("alg", "none")
                 .claim("appid", "test-client-id")
                 .build();
+        JwtAuthenticationToken authentication = new JwtAuthenticationToken(jwt);
 
-        JwtAuthenticationToken authentication =
-                new JwtAuthenticationToken(jwt);
+        Mono<Object> result = ((Mono<Object>) aspect.auditToolCall(joinPoint))
+                .contextWrite(ReactiveSecurityContextHolder.withSecurityContext(
+                        Mono.just(new SecurityContextImpl(authentication))));
 
-        Mono<Object> result =
-                (Mono<Object>) aspect.auditToolCall(joinPoint);
-
-        // Injectar SecurityContext reactivo
-        Mono<Object> resultWithContext =
-                result.contextWrite(
-                        ReactiveSecurityContextHolder.withSecurityContext(
-                                Mono.just(new SecurityContextImpl(authentication))
-                        )
-                );
-
-        // Assert
-        StepVerifier.create(resultWithContext)
-                .expectNext("Result")
-                .verifyComplete();
-
-        verify(joinPoint, times(1)).proceed();
-    }
-
-{{/mcp-enable-security}}
-    @Test
-    void auditToolCall_withoutSecurityContext() throws Throwable {
-        // Arrange
-        when(joinPoint.getSignature()).thenReturn(methodSignature);
-        when(methodSignature.getName()).thenReturn("testTool");
-        when(joinPoint.getArgs()).thenReturn(new Object[]{});
-        when(joinPoint.getTarget()).thenReturn(this);
-        when(joinPoint.proceed()).thenReturn(Mono.just("Result"));
-
-        // Act
-        Mono<Object> result =
-                (Mono<Object>) aspect.auditToolCall(joinPoint);
-
-        // Assert (sin contexto de seguridad)
         StepVerifier.create(result)
                 .expectNext("Result")
                 .verifyComplete();
 
         verify(joinPoint, times(1)).proceed();
+        assertThat(output).contains("llamado por: test-client-id");
+    }
+
+    @Test
+    void auditToolCall_withSecurityContextWithoutAuthentication(CapturedOutput output) throws Throwable {
+        mockCall(new Object[]{});
+        when(joinPoint.proceed()).thenReturn(Mono.just("Result"));
+
+        Mono<Object> result = ((Mono<Object>) aspect.auditToolCall(joinPoint))
+                .contextWrite(ReactiveSecurityContextHolder.withSecurityContext(
+                        Mono.just(new SecurityContextImpl())));
+
+        StepVerifier.create(result)
+                .expectNext("Result")
+                .verifyComplete();
+
+        assertThat(output).contains("llamado por: anonymous").contains("exitoso | Client: anonymous");
+    }
+
+    @Test
+    void auditToolCall_withTokenWithoutClientClaims(CapturedOutput output) throws Throwable {
+        mockCall(new Object[]{});
+        when(joinPoint.proceed()).thenReturn(Mono.just("Result"));
+
+        Jwt jwt = Jwt.withTokenValue("token")
+                .header("alg", "none")
+                .claim("scope", "mcp")
+                .build();
+
+        Mono<Object> result = ((Mono<Object>) aspect.auditToolCall(joinPoint))
+                .contextWrite(ReactiveSecurityContextHolder.withSecurityContext(
+                        Mono.just(new SecurityContextImpl(new JwtAuthenticationToken(jwt)))));
+
+        StepVerifier.create(result)
+                .expectNext("Result")
+                .verifyComplete();
+
+        assertThat(output).contains("llamado por: anonymous");
+    }
+
+{{/mcp-enable-security}}
+    @Test
+    void auditToolCall_withoutSecurityContext(CapturedOutput output) throws Throwable {
+        mockCall(new Object[]{});
+        when(joinPoint.proceed()).thenReturn(Mono.just("Result"));
+
+        Mono<Object> result = (Mono<Object>) aspect.auditToolCall(joinPoint);
+
+        StepVerifier.create(result)
+                .expectNext("Result")
+                .verifyComplete();
+
+        verify(joinPoint, times(1)).proceed();
+        assertThat(output).contains("llamado por: anonymous");
+    }
+
+    @Test
+    void auditToolCall_doesNotLogArgumentValuesAtInfo(CapturedOutput output) throws Throwable {
+        mockCall(new Object[]{"secret-token"});
+        when(joinPoint.proceed()).thenReturn(Mono.just("Result"));
+
+        StepVerifier.create((Mono<Object>) aspect.auditToolCall(joinPoint))
+                .expectNext("Result")
+                .verifyComplete();
+
+        // The DEBUG line may be printed too, depending on the test logging configuration
+        assertThat(output.getAll().lines()
+                .filter(line -> line.contains("llamado por") || line.contains("exitoso | Client")))
+                .isNotEmpty()
+                .noneMatch(line -> line.contains("secret-token"));
+        assertThat(output).contains("Args count: 1");
+    }
+
+    @Test
+    void formatArgs_removesLineBreaksAndCutsLongValues() {
+        String formatted = McpAuditAspect.formatArgs(
+                new Object[]{"a\r\n✅ [AUDIT] TOOL exitoso", "x".repeat(60), null, "fourth"});
+
+        assertThat(formatted)
+                .doesNotContain("\r", "\n")
+                .contains("a  ✅ [AUDIT] TOOL exitoso")
+                .contains("x".repeat(50) + "...")
+                .contains("null")
+                .endsWith(", ... (1 more)]");
+    }
+
+    @Test
+    void auditToolCall_auditsAndRethrowsSynchronousError(CapturedOutput output) throws Throwable {
+        IllegalArgumentException error = new IllegalArgumentException("invalid argument");
+        mockCall(new Object[]{"value"});
+        when(joinPoint.proceed()).thenThrow(error);
+
+        IllegalArgumentException thrown =
+                assertThrows(IllegalArgumentException.class, () -> aspect.auditToolCall(joinPoint));
+
+        assertSame(error, thrown);
+        assertThat(output)
+                .contains("fallido | Client: {{#mcp-enable-security}}unknown{{/mcp-enable-security}}{{^mcp-enable-security}}anonymous{{/mcp-enable-security}}")
+                .contains("Error: java.lang.IllegalArgumentException");
+        // The exception message may repeat values the client sent
+        assertThat(output.getAll().lines().filter(line -> line.contains("fallido")))
+                .isNotEmpty()
+                .noneMatch(line -> line.contains("invalid argument"));
+    }
+
+    @Test
+    void formatArgs_removesUnicodeControlCharactersAndUnprintableValues() {
+        Object unprintable = new Object() {
+            @Override
+            public String toString() {
+                throw new IllegalStateException("lazy field");
+            }
+        };
+
+        String formatted = McpAuditAspect.formatArgs(new Object[]{"a\u009Bb\u202Ec\u2028d", unprintable});
+
+        assertThat(formatted).isEqualTo("[a b c d, <unprintable>]");
+    }
+
+    private void mockCall(Object[] args) {
+        when(joinPoint.getSignature()).thenReturn(methodSignature);
+        when(methodSignature.getName()).thenReturn("testTool");
+        when(joinPoint.getArgs()).thenReturn(args);
+        when(joinPoint.getTarget()).thenReturn(this);
     }
 }
