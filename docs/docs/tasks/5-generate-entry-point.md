@@ -253,7 +253,7 @@ When `--enable-security=true` (default), the generator creates a complete OAuth2
 
 When `--enable-audit=true` (default), the generator creates an AOP aspect that automatically logs all MCP operations:
 
-- **What is audited**: All calls to `@Tool`, `@McpResource`, and `@McpPrompt` methods
+- **What is audited**: All calls to `@McpTool`, `@McpResource`, and `@McpPrompt` methods
 - **Information logged**:
   - **Who**: Client ID extracted from JWT token (`appid`, `azp`, or `aud`). With `--enable-security=false`, it is always logged as `anonymous`
   - **What**: Class, method name, and arguments
