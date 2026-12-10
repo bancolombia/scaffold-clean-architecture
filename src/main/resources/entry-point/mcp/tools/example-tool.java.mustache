@@ -5,6 +5,9 @@ import lombok.extern.slf4j.Slf4j;
 {{/lombok}}
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpToolParam;
+{{#mcp-enable-security}}
+import org.springframework.security.access.prepost.PreAuthorize;
+{{/mcp-enable-security}}
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 
@@ -27,6 +30,9 @@ public class ExampleTool {
   @McpTool(
       name = "echo",
       description = "Echo a message back to the client")
+{{#mcp-enable-security}}
+  @PreAuthorize("hasRole('MCP_USER')")
+{{/mcp-enable-security}}
   public Mono<String> echo(
       @McpToolParam(description = "The message to echo", required = true) String message) {
 {{#lombok}}
@@ -50,6 +56,9 @@ public class ExampleTool {
   @McpTool(
       name = "add",
       description = "Add two numbers")
+{{#mcp-enable-security}}
+  @PreAuthorize("hasRole('MCP_USER')")
+{{/mcp-enable-security}}
   public Mono<Integer> add(
       @McpToolParam(description = "First number", required = true) int a,
       @McpToolParam(description = "Second number", required = true) int b) {

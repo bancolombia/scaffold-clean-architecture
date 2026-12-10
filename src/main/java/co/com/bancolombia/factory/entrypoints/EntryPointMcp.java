@@ -84,7 +84,14 @@ public class EntryPointMcp implements ModuleFactory {
       builder
           .appendToProperties("spring.security.oauth2.resourceserver.jwt")
           .put("client-id", "${CLIENT_ID}");
-      builder.appendToProperties("jwt").put("json-exp-roles", "/roles");
+      ObjectNode jwt = builder.appendToProperties("jwt");
+      // Keep trusted issuers customized for other OIDC providers (for example, B2C)
+      if (!jwt.has("issuers")) {
+        jwt.put(
+            "issuers",
+            "https://login.microsoftonline.com/${TENANT_ID}/v2.0,https://sts.windows.net/${TENANT_ID}/");
+      }
+      jwt.put("json-exp-roles", "/roles");
     }
 
     // Streamable HTTP endpoint

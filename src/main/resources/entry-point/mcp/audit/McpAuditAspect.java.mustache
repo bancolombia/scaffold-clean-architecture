@@ -1,6 +1,8 @@
 package {{package}}.mcp.audit;
 
+{{#mcp-enable-security}}
 import java.util.List;
+{{/mcp-enable-security}}
 {{#lombok}}
 import lombok.extern.slf4j.Slf4j;
 {{/lombok}}
@@ -9,11 +11,13 @@ import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+{{#mcp-enable-security}}
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.ReactiveSecurityContextHolder;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+{{/mcp-enable-security}}
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 {{^lombok}}
@@ -43,15 +47,6 @@ public class McpAuditAspect {
     private static final Logger log = LoggerFactory.getLogger(McpAuditAspect.class);
     {{/lombok}}
 
-
-    /**
-     * Audita todas las llamadas a Resources MCP
-     * Note: Annotation might be different depending on Spring AI version, adjusting relative to scaffold.
-     * Assuming standard Spring AI MCP annotations or custom ones. User reference uses org.springframework.ai.mcp.annotation
-     * but standard Spring AI uses @Tool.
-     * Use user provided annotation package for consistency with their reference if they are using the community starter.
-     */
-    
     /**
      * Audita todas las llamadas a Tools MCP
      */
@@ -93,51 +88,55 @@ public class McpAuditAspect {
 
         // Si es reactivo (Mono), inyectar lógica de auditoría en el flujo
         if (result instanceof Mono) {
-            return ReactiveSecurityContextHolder.getContext()
+            {{#mcp-enable-security}}
+            Mono<String> clientIdMono = ReactiveSecurityContextHolder.getContext()
                     .map(SecurityContext::getAuthentication)
                     .map(this::extractClientId)
-                    .defaultIfEmpty("anonymous")
-                    .flatMap(clientId -> {
-                        log.info("📊 [AUDIT] {} llamado por: {} | Método: {}.{} | Args: {}",
-                                mcpType,
-                                clientId,
-                                className,
-                                methodName,
-                                argsString);
+                    .defaultIfEmpty("anonymous");
+            {{/mcp-enable-security}}
+            {{^mcp-enable-security}}
+            Mono<String> clientIdMono = Mono.just("anonymous");
+            {{/mcp-enable-security}}
 
-                        return ((Mono<?>) result)
-                                .doOnSuccess(value -> {
-                                    long executionTime = System.currentTimeMillis() - startTime;
-                                    log.info(
-                                            "✅ [AUDIT] {} exitoso | Client: {} | Método: {}.{} | Tiempo: {}ms",
-                                            mcpType,
-                                            clientId,
-                                            className,
-                                            methodName,
-                                            executionTime);
-                                })
-                                .doOnError(error -> {
-                                    long executionTime = System.currentTimeMillis() - startTime;
-                                    log.error(
-                                            "❌ [AUDIT] {} fallido | Client: {} | Método: {}.{} | Tiempo: {}ms | Error: {}",
-                                            mcpType,
-                                            clientId,
-                                            className,
-                                            methodName,
-                                            executionTime,
-                                            error.getMessage());
-                                });
-                    });
+            return clientIdMono.flatMap(clientId -> {
+                log.info("📊 [AUDIT] {} llamado por: {} | Método: {}.{} | Args: {}",
+                        mcpType,
+                        clientId,
+                        className,
+                        methodName,
+                        argsString);
+
+                return ((Mono<?>) result)
+                        .doOnSuccess(value -> {
+                            long executionTime = System.currentTimeMillis() - startTime;
+                            log.info(
+                                    "✅ [AUDIT] {} exitoso | Client: {} | Método: {}.{} | Tiempo: {}ms",
+                                    mcpType,
+                                    clientId,
+                                    className,
+                                    methodName,
+                                    executionTime);
+                        })
+                        .doOnError(error -> {
+                            long executionTime = System.currentTimeMillis() - startTime;
+                            log.error(
+                                    "❌ [AUDIT] {} fallido | Client: {} | Método: {}.{} | Tiempo: {}ms | Error: {}",
+                                    mcpType,
+                                    clientId,
+                                    className,
+                                    methodName,
+                                    executionTime,
+                                    error.getMessage());
+                        });
+            });
         }
 
-        // Para métodos síncronos (fallback básico, aunque SecurityContextHolder
-        // probablemente esté vacío)
-        // En una app Full Reactive esto raramente ocurrirá para endpoints WebFlux
         log.warn("⚠️ [AUDIT] Interceptado método no reactivo en aplicación WebFlux: {}.{}",
                 className, methodName);
         return result;
     }
 
+    {{#mcp-enable-security}}
     private String extractClientId(Authentication auth) {
         if (auth == null) {
             return "anonymous";
@@ -161,13 +160,13 @@ public class McpAuditAspect {
             // 3. Intentar extraer ClientID del 'aud'
             List<String> aud = jwt.getAudience();
             if (aud != null && !aud.isEmpty()) {
-                // Heurística simple: devolver el primer audience
                 return aud.getFirst();
             }
         }
 
         return auth.getName();
     }
+    {{/mcp-enable-security}}
 
     /**
      * Formatea los argumentos para el log (limita el tamaño)
@@ -188,7 +187,6 @@ public class McpAuditAspect {
                 sb.append("null");
             } else {
                 String argStr = arg.toString();
-                // Limitar tamaño del argumento en el log
                 sb.append(argStr.length() > 50 ? argStr.substring(0, 50) + "..." : argStr);
             }
         }
