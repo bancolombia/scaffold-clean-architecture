@@ -83,6 +83,11 @@ class ArchitectureValidationTest {
     ArchitectureValidation.inject(builder, project.getLogger(), projectDirectories);
     // Assert
     assertTrue(Files.exists(testFile));
+    // The root project has no build directory after a clean, so the report needs to create it,
+    // but only for modules that still exist
+    String generatedTest = Files.readString(testFile);
+    assertTrue(generatedTest.contains("if (Files.isDirectory(Path.of(path))) {"));
+    assertTrue(generatedTest.contains("Files.createDirectories(report.getParent());"));
   }
 
   @Test
