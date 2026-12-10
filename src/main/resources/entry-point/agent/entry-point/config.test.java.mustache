@@ -9,6 +9,9 @@ import {{package}}.model.a2a.Task;
 import {{package}}.model.a2a.TaskState;
 import {{package}}.model.a2a.TaskStatus;
 import {{package}}.usecase.AgentChatUseCase;
+{{#agent-is-supervisor}}
+import {{package}}.usecase.OrchestratorUseCase;
+{{/agent-is-supervisor}}
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,6 +41,11 @@ class ConfigTest {
 
     @MockitoBean
     private AgentChatUseCase agentChatUseCase;
+{{#agent-is-supervisor}}
+
+    @MockitoBean
+    private OrchestratorUseCase orchestratorUseCase;
+{{/agent-is-supervisor}}
 
     // security headers must be present on every response
     @Test
