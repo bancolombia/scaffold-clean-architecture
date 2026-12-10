@@ -14,7 +14,6 @@ import org.springframework.core.annotation.Order;
 {{#mcp-enable-security}}
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.ReactiveSecurityContextHolder;
-import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 {{/mcp-enable-security}}
@@ -26,14 +25,12 @@ import org.slf4j.LoggerFactory;
 {{/lombok}}
 
 /**
- * Aspecto para auditar el uso de Tools, Resources y Prompts MCP
+ * Audits the calls to the MCP methods annotated with {@code @McpTool}, {@code @McpResource} and
+ * {@code @McpPrompt}.
  * <p>
- * Este aspecto intercepta todas las llamadas a métodos anotados con
- *
- * @McpTool, @McpResource y @McpPrompt para registrar: - Quién (Client ID /
- * User) - Qué
- * (metodo/tool/resource) - Cuándo (timestamp) - Resultado (éxito/fallo) -
- * Tiempo de ejecución
+ * For each call it logs who made it (client id), which class and method ran, the number of arguments,
+ * whether it succeeded or failed, and how long it took. Argument values are logged only at DEBUG level,
+ * without control characters, because MCP clients may send tokens or personal data to the tools.
  */
 {{#lombok}}
 @Slf4j
@@ -46,88 +43,62 @@ public class McpAuditAspect {
     {{^lombok}}
     private static final Logger log = LoggerFactory.getLogger(McpAuditAspect.class);
     {{/lombok}}
+    private static final String ANONYMOUS = "anonymous";
+    {{#mcp-enable-security}}
+    // The security context is only reachable from the reactive pipeline, not when the method throws
+    private static final String SYNC_ERROR_CLIENT = "unknown";
+    {{/mcp-enable-security}}
+    {{^mcp-enable-security}}
+    private static final String SYNC_ERROR_CLIENT = ANONYMOUS;
+    {{/mcp-enable-security}}
+    private static final int MAX_LOGGED_ARGS = 3;
+    private static final int MAX_ARG_LENGTH = 50;
 
-    /**
-     * Audita todas las llamadas a Tools MCP
-     */
     @Around("@annotation(org.springframework.ai.mcp.annotation.McpTool)")
     public Object auditToolCall(ProceedingJoinPoint joinPoint) throws Throwable {
         return auditMcpCall(joinPoint, "TOOL");
     }
 
-    /**
-     * Audita todas las llamadas a Resources MCP
-     */
     @Around("@annotation(org.springframework.ai.mcp.annotation.McpResource)")
     public Object auditResourceCall(ProceedingJoinPoint joinPoint) throws Throwable {
         return auditMcpCall(joinPoint, "RESOURCE");
     }
 
-    /**
-     * Audita todas las llamadas a Prompts MCP
-     */
     @Around("@annotation(org.springframework.ai.mcp.annotation.McpPrompt)")
     public Object auditPromptCall(ProceedingJoinPoint joinPoint) throws Throwable {
         return auditMcpCall(joinPoint, "PROMPT");
     }
 
-    /**
-     * Metodo genérico de auditoría
-     */
     private Object auditMcpCall(ProceedingJoinPoint joinPoint, String mcpType) throws Throwable {
         long startTime = System.currentTimeMillis();
-
-        // Información del metodo
         String className = joinPoint.getTarget().getClass().getSimpleName();
         String methodName = joinPoint.getSignature().getName();
         Object[] args = joinPoint.getArgs();
-        String argsString = formatArgs(args);
+        if (log.isDebugEnabled()) {
+            log.debug("[AUDIT] {} {}.{} | Args: {}", mcpType, className, methodName, formatArgs(args));
+        }
 
-        // Ejecutar el metodo
-        Object result = joinPoint.proceed();
+        Object result;
+        try {
+            result = joinPoint.proceed();
+        } catch (Throwable error) {
+            // Rethrown as it is, so the MCP server answers the caller exactly as without the audit
+            logFailure(mcpType, SYNC_ERROR_CLIENT, className, methodName, startTime, error);
+            throw error;
+        }
 
-        // Si es reactivo (Mono), inyectar lógica de auditoría en el flujo
-        if (result instanceof Mono) {
-            {{#mcp-enable-security}}
-            Mono<String> clientIdMono = ReactiveSecurityContextHolder.getContext()
-                    .map(SecurityContext::getAuthentication)
-                    .map(this::extractClientId)
-                    .defaultIfEmpty("anonymous");
-            {{/mcp-enable-security}}
-            {{^mcp-enable-security}}
-            Mono<String> clientIdMono = Mono.just("anonymous");
-            {{/mcp-enable-security}}
-
-            return clientIdMono.flatMap(clientId -> {
-                log.info("📊 [AUDIT] {} llamado por: {} | Método: {}.{} | Args: {}",
-                        mcpType,
-                        clientId,
-                        className,
-                        methodName,
-                        argsString);
-
-                return ((Mono<?>) result)
-                        .doOnSuccess(value -> {
-                            long executionTime = System.currentTimeMillis() - startTime;
-                            log.info(
-                                    "✅ [AUDIT] {} exitoso | Client: {} | Método: {}.{} | Tiempo: {}ms",
-                                    mcpType,
-                                    clientId,
-                                    className,
-                                    methodName,
-                                    executionTime);
-                        })
-                        .doOnError(error -> {
-                            long executionTime = System.currentTimeMillis() - startTime;
-                            log.error(
-                                    "❌ [AUDIT] {} fallido | Client: {} | Método: {}.{} | Tiempo: {}ms | Error: {}",
-                                    mcpType,
-                                    clientId,
-                                    className,
-                                    methodName,
-                                    executionTime,
-                                    error.getMessage());
-                        });
+        if (result instanceof Mono<?> mono) {
+            int argCount = args == null ? 0 : args.length;
+            return resolveClientId().flatMap(clientId -> {
+                log.info("📊 [AUDIT] {} llamado por: {} | Método: {}.{} | Args count: {}",
+                        mcpType, clientId, className, methodName, argCount);
+                return mono
+                        .doOnSuccess(value -> log.info(
+                                "✅ [AUDIT] {} exitoso | Client: {} | Método: {}.{} | Tiempo: {}ms",
+                                mcpType, clientId, className, methodName,
+                                System.currentTimeMillis() - startTime))
+                        .doOnError(error ->
+                                logFailure(mcpType, clientId, className, methodName, startTime, error));
             });
         }
 
@@ -136,28 +107,40 @@ public class McpAuditAspect {
         return result;
     }
 
+    private static void logFailure(String mcpType, String clientId, String className, String methodName,
+                                   long startTime, Throwable error) {
+        log.error("❌ [AUDIT] {} fallido | Client: {} | Método: {}.{} | Tiempo: {}ms | Error: {}",
+                mcpType, clientId, className, methodName, System.currentTimeMillis() - startTime,
+                sanitize(error.getMessage()));
+    }
+
     {{#mcp-enable-security}}
+    private Mono<String> resolveClientId() {
+        // A security context may exist without an authentication, for example with a custom
+        // ServerSecurityContextRepository
+        return ReactiveSecurityContextHolder.getContext()
+                .flatMap(context -> Mono.justOrEmpty(context.getAuthentication()))
+                .map(this::extractClientId)
+                .defaultIfEmpty(ANONYMOUS);
+    }
+
     private String extractClientId(Authentication auth) {
-        if (auth == null) {
-            return "anonymous";
-        }
+        if (auth instanceof JwtAuthenticationToken jwtAuthenticationToken) {
+            Jwt jwt = jwtAuthenticationToken.getToken();
 
-        if (auth instanceof JwtAuthenticationToken jwtauthenticationtoken) {
-            Jwt jwt = jwtauthenticationtoken.getToken();
-
-            // 1. Intentar 'appid' (Azure AD v1/Graph)
+            // 1. 'appid' (Entra ID v1 tokens)
             String appid = jwt.getClaimAsString("appid");
             if (appid != null) {
                 return appid;
             }
 
-            // 2. Intentar 'azp' (Authorized Party - OIDC standard)
+            // 2. 'azp' (authorized party, OIDC standard and Entra ID v2 tokens)
             String azp = jwt.getClaimAsString("azp");
             if (azp != null) {
                 return azp;
             }
 
-            // 3. Intentar extraer ClientID del 'aud'
+            // 3. First audience of the token
             List<String> aud = jwt.getAudience();
             if (aud != null && !aud.isEmpty()) {
                 return aud.getFirst();
@@ -167,35 +150,38 @@ public class McpAuditAspect {
         return auth.getName();
     }
     {{/mcp-enable-security}}
+    {{^mcp-enable-security}}
+    private Mono<String> resolveClientId() {
+        return Mono.just(ANONYMOUS);
+    }
+    {{/mcp-enable-security}}
 
     /**
-     * Formatea los argumentos para el log (limita el tamaño)
+     * Formats the first arguments for the DEBUG log: each value is cut to a maximum length, and control
+     * characters are replaced so that a value cannot start a new log line.
      */
-    private String formatArgs(Object[] args) {
+    static String formatArgs(Object[] args) {
         if (args == null || args.length == 0) {
             return "[]";
         }
 
         StringBuilder sb = new StringBuilder("[");
-        for (int i = 0; i < Math.min(args.length, 3); i++) {
+        for (int i = 0; i < Math.min(args.length, MAX_LOGGED_ARGS); i++) {
             if (i > 0) {
                 sb.append(", ");
             }
-
-            Object arg = args[i];
-            if (arg == null) {
-                sb.append("null");
-            } else {
-                String argStr = arg.toString();
-                sb.append(argStr.length() > 50 ? argStr.substring(0, 50) + "..." : argStr);
-            }
+            String value = sanitize(String.valueOf(args[i]));
+            sb.append(value.length() > MAX_ARG_LENGTH ? value.substring(0, MAX_ARG_LENGTH) + "..." : value);
         }
 
-        if (args.length > 3) {
-            sb.append(", ... (").append(args.length - 3).append(" more)");
+        if (args.length > MAX_LOGGED_ARGS) {
+            sb.append(", ... (").append(args.length - MAX_LOGGED_ARGS).append(" more)");
         }
 
-        sb.append("]");
-        return sb.toString();
+        return sb.append("]").toString();
+    }
+
+    private static String sanitize(String value) {
+        return value == null ? null : value.replaceAll("[\\p{Cntrl}\\u0085\\u2028\\u2029]", " ");
     }
 }
