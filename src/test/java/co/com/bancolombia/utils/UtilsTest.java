@@ -23,6 +23,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -498,5 +500,17 @@ class UtilsTest {
         assertEquals("", Utils.decapitalize(""));
         assertNull(Utils.capitalize(null));
         assertNull(Utils.decapitalize(null));
+    }
+
+    @Test
+    void putIfAbsentShouldKeepExistingValue() {
+        ObjectNode node = new ObjectMapper().createObjectNode();
+        node.put("issuers", "custom");
+
+        Utils.putIfAbsent(node, "issuers", "default");
+        Utils.putIfAbsent(node, "client-id", "${CLIENT_ID}");
+
+        assertEquals("custom", node.get("issuers").asString());
+        assertEquals("${CLIENT_ID}", node.get("client-id").asString());
     }
 }

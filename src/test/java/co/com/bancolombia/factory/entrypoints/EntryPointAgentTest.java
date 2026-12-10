@@ -130,6 +130,12 @@ class EntryPointAgentTest {
         Files.readString(
             Path.of(TEST_DIR, "infrastructure/driven-adapters/mcp-client/build.gradle"));
     assertTrue(mcpClientGradle.contains("spring-boot-starter-security-oauth2-client"));
+    assertTrue(mcpClientGradle.contains("spring-boot-starter-webclient"));
+    assertFalse(
+        Files.exists(
+            Path.of(
+                TEST_DIR,
+                "infrastructure/driven-adapters/mcp-client/src/main/java/co/com/bancolombia/mcpclient/adapter/config/SecurityConfig.java")));
 
     String appYaml =
         Files.readString(
@@ -152,6 +158,27 @@ class EntryPointAgentTest {
     assertTrue(handlerJava.contains("securitySchemes"));
     assertTrue(handlerJava.contains("httpAuthSecurityScheme"));
     assertTrue(handlerJava.contains("securityRequirements"));
+  }
+
+  @Test
+  void shouldKeepExistingJwtSettings() throws IOException, CleanException {
+    Path appYamlPath =
+        Path.of(TEST_DIR, "applications/app-service/src/main/resources/application.yaml");
+    Files.writeString(
+        appYamlPath,
+        Files.readString(appYamlPath)
+            + """
+            jwt:
+              issuers: "https://contoso.b2clogin.com/tid/v2.0/"
+            """);
+    GenerateEntryPointTask task = createTask(project, GenerateEntryPointTask.class);
+    task.setType("agent");
+    task.setAgentRole("collaborative");
+    task.execute();
+
+    String appYaml = Files.readString(appYamlPath);
+    assertTrue(appYaml.contains("issuers: \"https://contoso.b2clogin.com/tid/v2.0/\""));
+    assertFalse(appYaml.contains("https://sts.windows.net/${TENANT_ID}/"));
   }
 
   @Test
