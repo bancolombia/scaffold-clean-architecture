@@ -34,6 +34,7 @@ public class GenerateEntryPointTask extends AbstractResolvableTypeTask {
   private BooleanOption agentEnableKafka = BooleanOption.TRUE;
   private BooleanOption agentEnableMcpClient = BooleanOption.TRUE;
   private String agentRole = "collaborative";
+  private BooleanOption agentEnableSecurity = BooleanOption.TRUE;
 
   @Option(
       option = "server",
@@ -207,6 +208,18 @@ public class GenerateEntryPointTask extends AbstractResolvableTypeTask {
     this.agentRole = agentRole;
   }
 
+  @Option(
+      option = "agent-enable-security",
+      description = "Enable OAuth2/JWT security for the agent and MCP client")
+  public void setAgentEnableSecurity(BooleanOption agentEnableSecurity) {
+    this.agentEnableSecurity = agentEnableSecurity;
+  }
+
+  @OptionValues("agent-enable-security")
+  public List<BooleanOption> getAgentEnableSecurityOptions() {
+    return Arrays.asList(BooleanOption.values());
+  }
+
   @Override
   protected void prepareParams() {
     builder.addParam("task-param-server", server);
@@ -233,6 +246,7 @@ public class GenerateEntryPointTask extends AbstractResolvableTypeTask {
     builder.addParam("agent-role", agentRole);
     builder.addParam("agent-enable-kafka", agentEnableKafka == BooleanOption.TRUE);
     builder.addParam("agent-enable-mcp-client", agentEnableMcpClient == BooleanOption.TRUE);
+    builder.addParam("agent-enable-security", agentEnableSecurity == BooleanOption.TRUE);
   }
 
   private void appendRCommonsParams() {

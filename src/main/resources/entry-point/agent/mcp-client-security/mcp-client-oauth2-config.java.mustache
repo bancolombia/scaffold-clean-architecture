@@ -1,0 +1,75 @@
+package {{package}}.mcpclient.config;
+
+import org.springframework.ai.mcp.client.webflux.transport.WebClientStreamableHttpTransport;
+import org.springframework.ai.mcp.customizer.McpClientCustomizer;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.oauth2.client.AuthorizedClientServiceReactiveOAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
+import org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientProviderBuilder;
+import org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientService;
+import org.springframework.security.oauth2.client.registration.ReactiveClientRegistrationRepository;
+import org.springframework.web.reactive.function.client.ClientRequest;
+import org.springframework.web.reactive.function.client.ExchangeFilterFunction;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+
+/**
+ * Configures OAuth2 client_credentials authentication exclusively for the WebFlux MCP client
+ * transport, without overriding the global WebClient.Builder bean.
+ */
+@Configuration
+public class McpClientOAuth2Config {
+
+    private static final String REGISTRATION_ID = "mcp-client";
+    static final String MCP_CONNECTION = "mcp-server-1";
+
+    @Bean
+    public ReactiveOAuth2AuthorizedClientManager mcpAuthorizedClientManager(
+            ReactiveClientRegistrationRepository clientRegistrationRepository,
+            ReactiveOAuth2AuthorizedClientService authorizedClientService) {
+        var authorizedClientProvider = ReactiveOAuth2AuthorizedClientProviderBuilder.builder()
+                .clientCredentials()
+                .build();
+
+        var authorizedClientManager = new AuthorizedClientServiceReactiveOAuth2AuthorizedClientManager(
+                clientRegistrationRepository, authorizedClientService);
+        authorizedClientManager.setAuthorizedClientProvider(authorizedClientProvider);
+        return authorizedClientManager;
+    }
+
+    @Bean
+    public McpClientCustomizer<WebClientStreamableHttpTransport.Builder> mcpClientTransportCustomizer(
+            ReactiveOAuth2AuthorizedClientManager mcpAuthorizedClientManager,
+            WebClient.Builder webClientBuilder,
+            @Value("${spring.ai.mcp.client.streamable-http.connections.mcp-server-1.url}") String mcpServerUrl) {
+        ExchangeFilterFunction oauth2Filter = (request, next) -> mcpAuthorizedClientManager
+                .authorize(OAuth2AuthorizeRequest
+                        .withClientRegistrationId(REGISTRATION_ID)
+                        .principal("mcp-agent-client")
+                        .build())
+                .switchIfEmpty(Mono.error(new IllegalStateException(
+                        "Could not authorize the '" + REGISTRATION_ID + "' registration")))
+                .flatMap(client -> {
+                    ClientRequest authorizedRequest = ClientRequest.from(request)
+                            .header(HttpHeaders.AUTHORIZATION,
+                                    "Bearer " + client.getAccessToken().getTokenValue())
+                            .build();
+                    return next.exchange(authorizedRequest);
+                });
+
+        // Spring AI applies this customizer to every streamable-HTTP connection: only the secured
+        // MCP server gets the token. The clone keeps Boot's settings without changing the global
+        // WebClient.Builder bean.
+        return (name, builder) -> {
+            if (MCP_CONNECTION.equals(name)) {
+                builder.webClientBuilder(webClientBuilder.clone()
+                        .baseUrl(mcpServerUrl)
+                        .filter(oauth2Filter));
+            }
+        };
+    }
+}

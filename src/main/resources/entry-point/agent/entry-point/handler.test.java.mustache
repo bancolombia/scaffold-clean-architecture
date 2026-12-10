@@ -8,6 +8,9 @@ import {{package}}.model.a2a.Task;
 import {{package}}.model.a2a.TaskState;
 import {{package}}.model.a2a.TaskStatus;
 import {{package}}.usecase.AgentChatUseCase;
+{{#agent-is-supervisor}}
+import {{package}}.usecase.OrchestratorUseCase;
+{{/agent-is-supervisor}}
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +42,11 @@ class RouterRestTest {
 
     @MockitoBean
     private AgentChatUseCase agentChatUseCase;
+{{#agent-is-supervisor}}
+
+    @MockitoBean
+    private OrchestratorUseCase orchestratorUseCase;
+{{/agent-is-supervisor}}
 
     // happy path: valid request → 200 SUCCESS
     @Test

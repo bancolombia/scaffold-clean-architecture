@@ -1,0 +1,11 @@
+{
+  "folders": [
+    "infrastructure/entry-points/reactive-web/src/main/java/{{packagePath}}/api/config",
+    "infrastructure/entry-points/reactive-web/src/test/java/{{packagePath}}/api/config"
+  ],
+  "files": {
+    "entry-point/agent/security/agent-security-config.java.mustache": "infrastructure/entry-points/reactive-web/src/main/java/{{packagePath}}/api/config/AgentSecurityConfig.java",
+    "entry-point/agent/security/agent-security-config.test.java.mustache": "infrastructure/entry-points/reactive-web/src/test/java/{{packagePath}}/api/config/AgentSecurityConfigTest.java",
+    "entry-point/agent/security/agent-security-web.test.java.mustache": "infrastructure/entry-points/reactive-web/src/test/java/{{packagePath}}/api/config/AgentSecurityWebTest.java"
+  }
+}

@@ -49,16 +49,27 @@ public class Handler {
             OrchestratorUseCase orchestratorUseCase
             {{/agent-is-supervisor}}
             ) {
-        {{#agent-is-collaborative}}
+{{#agent-is-collaborative}}
         this.agentChatUseCase = agentChatUseCase;
         this.agentCard = AgentCard.builder()
                 .protocolVersion("1.0")
                 .name(name)
                 .description(description)
                 .version("1.0.0")
+                {{#agent-enable-security}}
+                .securitySchemes(Map.of(
+                        "bearerAuth", Map.of(
+                                "httpAuthSecurityScheme", Map.of(
+                                        "scheme", "Bearer",
+                                        "bearerFormat", "JWT"))))
+                .securityRequirements(java.util.List.of(
+                        Map.of("schemes", Map.of(
+                                "bearerAuth", Map.of("list", java.util.List.of())))))
+                {{/agent-enable-security}}
                 .tags(java.util.List.of("finance"))
                 .build();
         {{/agent-is-collaborative}}
+
         {{#agent-is-supervisor}}
         this.orchestratorUseCase = orchestratorUseCase;
         {{/agent-is-supervisor}}

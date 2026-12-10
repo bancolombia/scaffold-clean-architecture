@@ -1,0 +1,77 @@
+package {{package}}.api.config;
+
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+
+import {{package}}.api.Handler;
+import {{package}}.api.RouterRest;
+import {{package}}.usecase.AgentChatUseCase;
+{{#agent-is-supervisor}}
+import {{package}}.usecase.OrchestratorUseCase;
+{{/agent-is-supervisor}}
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webflux.test.autoconfigure.WebFluxTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ContextConfiguration;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.reactive.server.WebTestClient;
+
+@WebFluxTest(properties = {
+        "agent.id=test-agent",
+        "agent.name=Test Agent",
+        "agent.description=Test Description",
+        "cors.allowed-origins=http://localhost:4200",
+        "spring.security.oauth2.resourceserver.jwt.issuer-uri=https://login.microsoftonline.com/tenant/v2.0",
+        "spring.security.oauth2.resourceserver.jwt.client-id=test-agent-client-id",
+        "jwt.issuers=https://login.microsoftonline.com/tenant/v2.0,https://sts.windows.net/tenant/",
+        "jwt.json-exp-roles=/roles"
+})
+@ContextConfiguration(classes = {RouterRest.class, Handler.class})
+@Import({AgentSecurityConfig.class, CorsConfig.class})
+class AgentSecurityWebTest {
+
+    @Autowired
+    private WebTestClient webTestClient;
+
+    @MockitoBean
+    private AgentChatUseCase agentChatUseCase;
+{{#agent-is-supervisor}}
+
+    @MockitoBean
+    private OrchestratorUseCase orchestratorUseCase;
+{{/agent-is-supervisor}}
+
+    @Test
+    void shouldAnswerCorsPreflightWithoutToken() {
+        // Absolute URI: CORS needs the request host to tell a cross-origin request from a same-origin one
+        webTestClient.options()
+                .uri("http://localhost:8080/message:send")
+                .header(HttpHeaders.ORIGIN, "http://localhost:4200")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type")
+                .exchange()
+                .expectStatus().isOk()
+                .expectHeader().valueEquals(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:4200");
+    }
+
+    @Test
+    void shouldNotRequireTokenForHealthGroups() {
+        webTestClient.get()
+                .uri("/actuator/health/liveness")
+                .exchange()
+                .expectStatus().value(status -> assertNotEquals(HttpStatus.UNAUTHORIZED.value(), status));
+    }
+
+    @Test
+    void shouldRequireTokenForA2AEndpoints() {
+        webTestClient.post()
+                .uri("/message:send")
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue("{}")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+}

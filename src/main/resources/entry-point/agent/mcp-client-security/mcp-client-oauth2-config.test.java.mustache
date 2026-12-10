@@ -1,0 +1,102 @@
+package {{package}}.mcpclient.config;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import java.time.Instant;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.ai.mcp.client.webflux.transport.WebClientStreamableHttpTransport;
+import org.springframework.ai.mcp.customizer.McpClientCustomizer;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
+import org.springframework.security.oauth2.client.ReactiveOAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.web.reactive.function.client.ClientRequest;
+import org.springframework.web.reactive.function.client.ClientResponse;
+import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
+import reactor.test.StepVerifier;
+
+class McpClientOAuth2ConfigTest {
+
+    private static final String MCP_SERVER_URL = "http://mcp-server-1.local";
+    private static final String TOKEN = "tok-123";
+
+    private final AtomicReference<ClientRequest> sentRequest = new AtomicReference<>();
+    private ReactiveOAuth2AuthorizedClientManager authorizedClientManager;
+    private McpClientCustomizer<WebClientStreamableHttpTransport.Builder> customizer;
+
+    @BeforeEach
+    void setUp() {
+        authorizedClientManager = mock(ReactiveOAuth2AuthorizedClientManager.class);
+        WebClient.Builder bootWebClientBuilder = WebClient.builder()
+                .exchangeFunction(request -> {
+                    sentRequest.set(request);
+                    return Mono.just(ClientResponse.create(HttpStatus.OK).build());
+                });
+        customizer = new McpClientOAuth2Config()
+                .mcpClientTransportCustomizer(authorizedClientManager, bootWebClientBuilder, MCP_SERVER_URL);
+    }
+
+    @Test
+    void shouldSendBearerTokenToTheSecuredMcpServer() {
+        when(authorizedClientManager.authorize(any())).thenReturn(Mono.just(authorizedClient()));
+
+        StepVerifier.create(customizedWebClient().get().uri("/mcp/mcp-server").retrieve().toBodilessEntity())
+                .expectNextCount(1)
+                .verifyComplete();
+
+        assertEquals(MCP_SERVER_URL + "/mcp/mcp-server", sentRequest.get().url().toString());
+        assertEquals("Bearer " + TOKEN, sentRequest.get().headers().getFirst(HttpHeaders.AUTHORIZATION));
+    }
+
+    @Test
+    void shouldFailWhenTheRegistrationCannotBeAuthorized() {
+        when(authorizedClientManager.authorize(any())).thenReturn(Mono.empty());
+
+        StepVerifier.create(customizedWebClient().get().uri("/mcp/mcp-server").retrieve().toBodilessEntity())
+                .expectErrorMessage("Could not authorize the 'mcp-client' registration")
+                .verify();
+    }
+
+    @Test
+    void shouldNotCustomizeOtherConnections() {
+        WebClientStreamableHttpTransport.Builder transportBuilder =
+                mock(WebClientStreamableHttpTransport.Builder.class);
+
+        customizer.customize("mcp-server-2", transportBuilder);
+
+        verifyNoInteractions(transportBuilder, authorizedClientManager);
+    }
+
+    private WebClient customizedWebClient() {
+        WebClientStreamableHttpTransport.Builder transportBuilder =
+                mock(WebClientStreamableHttpTransport.Builder.class);
+        customizer.customize(McpClientOAuth2Config.MCP_CONNECTION, transportBuilder);
+
+        ArgumentCaptor<WebClient.Builder> webClientBuilder = ArgumentCaptor.forClass(WebClient.Builder.class);
+        verify(transportBuilder).webClientBuilder(webClientBuilder.capture());
+        return webClientBuilder.getValue().build();
+    }
+
+    private static OAuth2AuthorizedClient authorizedClient() {
+        ClientRegistration registration = ClientRegistration.withRegistrationId("mcp-client")
+                .clientId("agent-client-id")
+                .authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+                .tokenUri("https://login.microsoftonline.com/tenant/oauth2/v2.0/token")
+                .build();
+        OAuth2AccessToken accessToken = new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, TOKEN,
+                Instant.now(), Instant.now().plusSeconds(3600));
+        return new OAuth2AuthorizedClient(registration, "mcp-agent-client", accessToken);
+    }
+}

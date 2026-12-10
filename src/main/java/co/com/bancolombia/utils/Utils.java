@@ -23,6 +23,7 @@ import java.util.stream.Collectors;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
 import org.jspecify.annotations.NonNull;
+import tools.jackson.databind.node.ObjectNode;
 
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public class Utils {
@@ -32,6 +33,13 @@ public class Utils {
   private static final int PARAM_LENGTH = 2;
   public static final String INCLUDE_MODULE_JAVA =
       "\ninclude ':module'\nproject(':module').projectDir = file('./baseDir/module')";
+
+  // Keeps a value the user already set, for example when a generator runs again
+  public static void putIfAbsent(ObjectNode node, String key, String value) {
+    if (!node.has(key)) {
+      node.put(key, value);
+    }
+  }
 
   public static String capitalize(String data) {
     if (data == null || data.isEmpty()) {

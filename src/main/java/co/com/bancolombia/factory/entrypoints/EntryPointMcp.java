@@ -1,5 +1,7 @@
 package co.com.bancolombia.factory.entrypoints;
 
+import static co.com.bancolombia.utils.Utils.putIfAbsent;
+
 import co.com.bancolombia.exceptions.CleanException;
 import co.com.bancolombia.factory.ModuleBuilder;
 import co.com.bancolombia.factory.ModuleFactory;
@@ -112,11 +114,5 @@ public class EntryPointMcp implements ModuleFactory {
   // cors.allowed-origins is shared with the other web entry points, so keep any existing value
   private static void addCorsAllowedOrigins(ModuleBuilder builder) {
     putIfAbsent(builder.appendToProperties("cors"), ALLOWED_ORIGINS, MCP_INSPECTOR_ORIGIN);
-  }
-
-  private static void putIfAbsent(ObjectNode node, String key, String value) {
-    if (!node.has(key)) {
-      node.put(key, value);
-    }
   }
 }
