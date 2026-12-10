@@ -1,0 +1,94 @@
+package {{package}}.mcp.audit;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.lang.reflect.Method;
+import java.util.Arrays;
+import org.aspectj.lang.ProceedingJoinPoint;
+import org.aspectj.lang.annotation.Around;
+import org.junit.jupiter.api.Test;
+import org.springframework.ai.mcp.annotation.McpPrompt;
+import org.springframework.ai.mcp.annotation.McpResource;
+import org.springframework.ai.mcp.annotation.McpTool;
+import org.springframework.aop.aspectj.AspectJExpressionPointcut;
+import reactor.core.publisher.Mono;
+
+/**
+ * Checks the expression of each {@link McpAuditAspect} advice against methods annotated as the MCP server
+ * annotates them, so the audit fails here if a pointcut stops matching its annotation.
+ */
+class McpAuditPointcutTest {
+
+    @Test
+    void toolPointcut_matchesOnlyMcpToolMethods() throws NoSuchMethodException {
+        AspectJExpressionPointcut pointcut = pointcutOf("auditToolCall");
+
+        assertTrue(matches(pointcut, "tool"));
+        assertFalse(matches(pointcut, "resource"));
+        assertFalse(matches(pointcut, "prompt"));
+        assertFalse(matches(pointcut, "notAnnotated"));
+    }
+
+    @Test
+    void resourcePointcut_matchesOnlyMcpResourceMethods() throws NoSuchMethodException {
+        AspectJExpressionPointcut pointcut = pointcutOf("auditResourceCall");
+
+        assertTrue(matches(pointcut, "resource"));
+        assertFalse(matches(pointcut, "tool"));
+        assertFalse(matches(pointcut, "prompt"));
+        assertFalse(matches(pointcut, "notAnnotated"));
+    }
+
+    @Test
+    void promptPointcut_matchesOnlyMcpPromptMethods() throws NoSuchMethodException {
+        AspectJExpressionPointcut pointcut = pointcutOf("auditPromptCall");
+
+        assertTrue(matches(pointcut, "prompt"));
+        assertFalse(matches(pointcut, "tool"));
+        assertFalse(matches(pointcut, "resource"));
+        assertFalse(matches(pointcut, "notAnnotated"));
+    }
+
+    private static AspectJExpressionPointcut pointcutOf(String adviceName) throws NoSuchMethodException {
+        Around around = McpAuditAspect.class
+                .getMethod(adviceName, ProceedingJoinPoint.class)
+                .getAnnotation(Around.class);
+        AspectJExpressionPointcut pointcut = new AspectJExpressionPointcut();
+        pointcut.setExpression(around.value());
+        return pointcut;
+    }
+
+    private static boolean matches(AspectJExpressionPointcut pointcut, String methodName) {
+        Method method = Arrays.stream(AnnotatedOperations.class.getDeclaredMethods())
+                .filter(candidate -> candidate.getName().equals(methodName))
+                .findFirst()
+                .orElseThrow();
+        return pointcut.matches(method, AnnotatedOperations.class);
+    }
+
+    static class AnnotatedOperations {
+
+        @McpTool(name = "audit-test-tool", description = "Tool used to check the audit pointcut")
+        public Mono<String> tool(String message) {
+            return Mono.just(message);
+        }
+
+        @McpResource(
+                uri = "resource://audit/test",
+                name = "audit-test-resource",
+                description = "Resource used to check the audit pointcut")
+        public Mono<String> resource() {
+            return Mono.just("resource");
+        }
+
+        @McpPrompt(name = "audit-test-prompt", description = "Prompt used to check the audit pointcut")
+        public Mono<String> prompt() {
+            return Mono.just("prompt");
+        }
+
+        public Mono<String> notAnnotated() {
+            return Mono.just("not annotated");
+        }
+    }
+}

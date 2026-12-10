@@ -17,6 +17,8 @@ import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class EntryPointMcpTest {
   private static final String TEST_DIR = getTestDir(EntryPointMcpTest.class);
@@ -24,6 +26,8 @@ class EntryPointMcpTest {
       "applications/app-service/src/main/java/co/com/bancolombia/config";
   private static final String MCP_DIR =
       "infrastructure/entry-points/mcp-server/src/main/java/co/com/bancolombia/mcp";
+  private static final String MCP_TEST_DIR =
+      "infrastructure/entry-points/mcp-server/src/test/java/co/com/bancolombia/mcp";
 
   private ModuleBuilder builder;
   private EntryPointMcp entryPointMcp;
@@ -84,6 +88,9 @@ class EntryPointMcpTest {
     assertThrows(
         IOException.class, () -> builder.readFile(APP_CONFIG_DIR + "/McpSecurityConfig.java"));
     assertThrows(IOException.class, () -> builder.readFile(MCP_DIR + "/audit/McpAuditAspect.java"));
+    assertThrows(
+        IOException.class,
+        () -> builder.readFile(MCP_TEST_DIR + "/audit/McpAuditPointcutTest.java"));
   }
 
   @Test
@@ -108,6 +115,28 @@ class EntryPointMcpTest {
         builder
             .readFile(MCP_DIR + "/audit/McpAuditAspect.java")
             .startsWith("package co.com.bancolombia.mcp.audit;"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void shouldAuditToolCallsAnnotatedWithMcpTool(boolean enableSecurity)
+      throws IOException, CleanException {
+    builder.addParam("mcp-enable-security", enableSecurity);
+    builder.addParam("mcp-enable-audit", true);
+
+    entryPointMcp.buildModule(builder);
+
+    String auditAspect = builder.readFile(MCP_DIR + "/audit/McpAuditAspect.java");
+    String exampleTool = builder.readFile(MCP_DIR + "/tools/ExampleTool.java");
+    assertTrue(exampleTool.contains("@McpTool("));
+    assertTrue(
+        auditAspect.contains(
+            "@Around(\"@annotation(org.springframework.ai.mcp.annotation.McpTool)\")"));
+    assertFalse(auditAspect.contains("org.springframework.ai.tool.annotation.Tool"));
+    assertTrue(
+        builder
+            .readFile(MCP_TEST_DIR + "/audit/McpAuditPointcutTest.java")
+            .contains("pointcutOf(\"auditToolCall\")"));
   }
 
   private String allowedOrigins() {
