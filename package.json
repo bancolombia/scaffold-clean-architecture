@@ -4,6 +4,6 @@
   "description": "Tooling used by the release workflow (semantic-release)",
   "devDependencies": {
     "@semantic-release/exec": "7.1.0",
-    "semantic-release": "26.0.1"
+    "semantic-release": "26.0.2"
   }
 }
