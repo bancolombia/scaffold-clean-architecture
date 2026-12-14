@@ -16,7 +16,7 @@ plugins {
     id 'com.gradle.plugin-publish' version '2.2.1'
     id 'com.diffplug.spotless' version '8.12.0'
     id 'io.github.gradle-nexus.publish-plugin' version '2.0.0'
-    id 'org.owasp.dependencycheck' version '13.0.0'
+    id 'org.owasp.dependencycheck' version '13.1.0'
 }
 
 ext {
@@ -197,15 +197,15 @@ if (project.hasProperty('signing.keyId')) { // publish as library in maven centr
 
 dependencies {
     api 'com.github.spullara.mustache.java:compiler:0.9.14'
-    api 'tools.jackson.core:jackson-databind:3.3.0'
-    api 'tools.jackson.dataformat:jackson-dataformat-yaml:3.3.0'
-    api 'tools.jackson.dataformat:jackson-dataformat-xml:3.3.0'
+    api 'tools.jackson.core:jackson-databind:3.3.1'
+    api 'tools.jackson.dataformat:jackson-dataformat-yaml:3.3.1'
+    api 'tools.jackson.dataformat:jackson-dataformat-xml:3.3.1'
     api 'commons-io:commons-io:2.22.0'
     api gradleApi()
 
     implementation 'org.reflections:reflections:0.10.2'
-    implementation 'org.pitest:pitest-aggregator:1.30.2'
-    implementation 'org.pitest:pitest-entry:1.30.2'
+    implementation 'org.pitest:pitest-aggregator:1.31.0'
+    implementation 'org.pitest:pitest-entry:1.31.0'
     // swagger generators
     implementation('io.swagger.codegen.v3:swagger-codegen-generators:1.0.63') {
         exclude group: 'net.sf.jopt-simple', module: 'jopt-simple'
@@ -326,8 +326,8 @@ tasks.register('installGitHooks') {
 }
 
 tasks.named('wrapper') {
-    gradleVersion = '9.9.3'
-    distributionSha256Sum = '4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b'
+    gradleVersion = '9.9.4'
+    distributionSha256Sum = 'b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b'
     validateDistributionUrl = true
 }
 
