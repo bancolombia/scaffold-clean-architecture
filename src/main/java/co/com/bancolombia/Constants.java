@@ -14,24 +14,24 @@ public final class Constants {
 
   // Dependencies
   public static final String SECRETS_VERSION = "4.5.6";
-  public static final String SPRING_BOOT_VERSION = "4.2.0";
+  public static final String SPRING_BOOT_VERSION = "4.2.1";
   public static final String LOMBOK_VERSION = "1.18.48";
   public static final String REACTIVE_COMMONS_VERSION = "7.9.0";
   public static final String REACTIVE_COMMONS_MAPPER_VERSION = "0.1.0";
   public static final String BLOCK_HOUND_VERSION = "1.0.19.RELEASE";
-  public static final String AWS_BOM_VERSION = "2.59.15";
+  public static final String AWS_BOM_VERSION = "2.61.4";
   public static final String COMMONS_JMS_VERSION = "3.1.7";
   public static final String ARCH_UNIT_VERSION = "1.5.1";
   public static final String OKHTTP_VERSION = "5.5.1";
   public static final String RESILIENCE_4J_VERSION = "2.4.0";
   public static final String BIN_STASH_VERSION = "2.2.1";
-  public static final String SPRING_DOC_OPENAPI_VERSION = "3.2.1";
+  public static final String SPRING_DOC_OPENAPI_VERSION = "3.3.0";
   public static final String CLOUD_EVENTS_VERSION = "5.1.0";
-  public static final String SPRING_AI_VERSION = "2.1.0";
+  public static final String SPRING_AI_VERSION = "2.1.1";
   public static final String SPRING_MCP_SECURITY_VERSION = "0.1.15";
-  public static final String JACKSON_VERSION = "3.3.0";
-  public static final String JACKSON_2_VERSION = "2.23.0";
-  public static final String PITEST_VERSION = "1.30.2";
+  public static final String JACKSON_VERSION = "3.3.1";
+  public static final String JACKSON_2_VERSION = "2.23.1";
+  public static final String PITEST_VERSION = "1.31.1";
   public static final String PITEST_HISTORY_VERSION = "0.0.1";
   public static final String PITEST_JUNIT5_VERSION = "1.2.3";
   public static final String GRPC_VERSION = "1.86.0";
@@ -50,14 +50,14 @@ public final class Constants {
   public static final String JACOCO_VERSION = "0.8.16";
   public static final String SONAR_VERSION = "7.6.0.18749";
   public static final String COBERTURA_VERSION = "4.0.0";
-  public static final String DEPENDENCY_CHECK_VERSION = "13.0.0";
+  public static final String DEPENDENCY_CHECK_VERSION = "13.1.0";
   public static final String GRADLE_PITEST_VERSION = "1.19.0";
   public static final String GRADLE_PROTOBUF_VERSION = "0.10.1";
 
   // Custom
-  public static final String GRADLE_WRAPPER_VERSION = "9.9.3";
+  public static final String GRADLE_WRAPPER_VERSION = "9.9.4";
   public static final String GRADLE_WRAPPER_SHA256 =
-      "4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b";
+      "b2e9488498a2495d12f499d55c9a16fc48b1961ef051d384e13276e333de9f9b";
 
   @NoArgsConstructor(access = AccessLevel.PRIVATE)
   public static class MainFiles {
