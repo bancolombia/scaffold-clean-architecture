@@ -1,0 +1,87 @@
+package {{package}}.grpc.consumer;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.verify;
+
+import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
+import io.grpc.stub.ClientCallStreamObserver;
+import io.grpc.stub.ClientResponseObserver;
+import io.grpc.stub.StreamObserver;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import reactor.test.StepVerifier;
+
+@ExtendWith(MockitoExtension.class)
+class GrpcConsumerAdapterTest {
+
+    @Mock
+    private CustomServiceGrpc.CustomServiceStub customServiceStub;
+
+    @Mock
+    private ClientCallStreamObserver<Request> requestStream;
+
+    private GrpcConsumerAdapter grpcConsumerAdapter;
+
+    @BeforeEach
+    void setUp() {
+        grpcConsumerAdapter = new GrpcConsumerAdapter(customServiceStub);
+    }
+
+    @Test
+    void shouldCallGrpcServiceSuccessfully() {
+        // Arrange
+        String testId = "test-id";
+        Response mockResponse = Response.newBuilder()
+                .setId(testId)
+                .setMessage("Success response")
+                .build();
+        doAnswer(invocation -> {
+            StreamObserver<Response> observer = invocation.getArgument(1);
+            observer.onNext(mockResponse);
+            observer.onCompleted();
+            return null;
+        }).when(customServiceStub).getById(any(Request.class), any());
+        // Act & Assert
+        StepVerifier.create(grpcConsumerAdapter.getById(testId))
+                .expectNext("Success response")
+                .verifyComplete();
+        verify(customServiceStub).getById(any(Request.class), any());
+    }
+
+    @Test
+    void shouldHandleGrpcError() {
+        // Arrange
+        doAnswer(invocation -> {
+            StreamObserver<Response> observer = invocation.getArgument(1);
+            observer.onError(new StatusRuntimeException(Status.UNAVAILABLE));
+            return null;
+        }).when(customServiceStub).getById(any(Request.class), any());
+        // Act & Assert
+        StepVerifier.create(grpcConsumerAdapter.getById("test-id"))
+                .expectError(IllegalStateException.class)
+                .verify();
+    }
+
+    @Test
+    void shouldCancelGrpcCallWhenSubscriberCancels() {
+        // Arrange: the server never answers
+        doAnswer(invocation -> {
+            ClientResponseObserver<Request, Response> observer = invocation.getArgument(1);
+            observer.beforeStart(requestStream);
+            return null;
+        }).when(customServiceStub).getById(any(Request.class), any());
+        // Act
+        StepVerifier.create(grpcConsumerAdapter.getById("test-id"))
+                .thenCancel()
+                .verify();
+        // Assert
+        verify(requestStream).cancel(anyString(), isNull());
+    }
+}

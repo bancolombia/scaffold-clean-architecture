@@ -7,60 +7,46 @@ import static co.com.bancolombia.TestUtils.deleteStructure;
 import static co.com.bancolombia.TestUtils.getTask;
 import static co.com.bancolombia.TestUtils.getTestDir;
 import static co.com.bancolombia.TestUtils.setupProject;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import co.com.bancolombia.exceptions.CleanException;
-import co.com.bancolombia.exceptions.ValidationException;
 import co.com.bancolombia.task.GenerateDrivenAdapterTask;
 import co.com.bancolombia.task.GenerateStructureTask;
+import co.com.bancolombia.task.GenerateStructureTask.ProjectType;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import org.gradle.api.Project;
 import org.gradle.testfixtures.ProjectBuilder;
 import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class DrivenAdapterGrpcTest {
   private static final String TEST_DIR = getTestDir(DrivenAdapterGrpcTest.class);
-
-  private GenerateDrivenAdapterTask task;
-
-  @BeforeEach
-  void setup() throws IOException, CleanException {
-    deleteStructure(Path.of(TEST_DIR));
-    Project project = setupProject(DrivenAdapterGrpcTest.class, GenerateStructureTask.class);
-
-    GenerateStructureTask taskStructure = getTask(project, GenerateStructureTask.class);
-    taskStructure.setType(GenerateStructureTask.ProjectType.IMPERATIVE);
-    taskStructure.execute();
-
-    ProjectBuilder.builder()
-        .withName("app-service")
-        .withProjectDir(new File(TEST_DIR + "/applications/app-service"))
-        .withParent(project)
-        .build();
-
-    task = createTask(project, GenerateDrivenAdapterTask.class);
-  }
+  private static final String MODULE_DIR =
+      TEST_DIR + "/infrastructure/driven-adapters/grpc-consumer/";
+  private static final String JAVA_DIR =
+      MODULE_DIR + "src/main/java/co/com/bancolombia/grpc/consumer/";
 
   @AfterEach
   void tearDown() {
     deleteStructure(Path.of(TEST_DIR));
   }
 
-  @Test
-  void shouldGenerateGrpcDrivenAdapter() throws IOException, CleanException {
-    // Arrange
-    task.setType("GRPC");
-
+  @ParameterizedTest
+  @EnumSource(
+      value = ProjectType.class,
+      names = {"IMPERATIVE", "REACTIVE"})
+  void shouldGenerateGrpcDrivenAdapter(ProjectType type) throws IOException, CleanException {
     // Act
-    task.execute();
+    generateGrpcAdapter(type);
 
     // Assert
     assertFilesExistsInDir(
-        TEST_DIR + "/infrastructure/driven-adapters/grpc-consumer/",
+        MODULE_DIR,
         "build.gradle",
         "src/main/java/co/com/bancolombia/grpc/consumer/GrpcConsumerAdapter.java",
         "src/main/java/co/com/bancolombia/grpc/consumer/config/GrpcClientConfig.java",
@@ -68,33 +54,34 @@ class DrivenAdapterGrpcTest {
         "src/test/java/co/com/bancolombia/grpc/consumer/GrpcConsumerAdapterTest.java");
   }
 
-  @Test
-  void shouldGenerateBuildGradleWithProtobufPlugin() throws IOException, CleanException {
-    // Arrange
-    task.setType("GRPC");
-
+  @ParameterizedTest
+  @EnumSource(
+      value = ProjectType.class,
+      names = {"IMPERATIVE", "REACTIVE"})
+  void shouldGenerateBuildGradleWithProtobufPlugin(ProjectType type)
+      throws IOException, CleanException {
     // Act
-    task.execute();
+    generateGrpcAdapter(type);
 
     // Assert
     assertFileContains(
-        TEST_DIR + "/infrastructure/driven-adapters/grpc-consumer/build.gradle",
+        MODULE_DIR + "build.gradle",
         "com.google.protobuf",
         "spring-boot-starter-grpc-client",
         "protobuf {");
   }
 
-  @Test
-  void shouldGenerateProtoFile() throws IOException, CleanException {
-    // Arrange
-    task.setType("GRPC");
-
+  @ParameterizedTest
+  @EnumSource(
+      value = ProjectType.class,
+      names = {"IMPERATIVE", "REACTIVE"})
+  void shouldGenerateProtoFile(ProjectType type) throws IOException, CleanException {
     // Act
-    task.execute();
+    generateGrpcAdapter(type);
 
     // Assert
     assertFileContains(
-        TEST_DIR + "/infrastructure/driven-adapters/grpc-consumer/src/main/proto/consumer.proto",
+        MODULE_DIR + "src/main/proto/consumer.proto",
         "syntax = \"proto3\"",
         "service CustomService",
         "package grpc;",
@@ -102,29 +89,27 @@ class DrivenAdapterGrpcTest {
         "rpc getById");
   }
 
-  @Test
-  void shouldGenerateCompilableAdapterAndNamedChannelConfig() throws IOException, CleanException {
-    // Arrange
-    task.setType("GRPC");
-    String base =
-        TEST_DIR
-            + "/infrastructure/driven-adapters/grpc-consumer/src/main/java/co/com/bancolombia/grpc/consumer/";
-
+  @ParameterizedTest
+  @EnumSource(
+      value = ProjectType.class,
+      names = {"IMPERATIVE", "REACTIVE"})
+  void shouldGenerateAdapterAndNamedChannelConfig(ProjectType type)
+      throws IOException, CleanException {
     // Act
-    task.execute();
+    generateGrpcAdapter(type);
 
     // Assert
-    assertFileContains(base + "GrpcConsumerAdapter.java", "public class GrpcConsumerAdapter");
-    assertFileContains(base + "config/GrpcClientConfig.java", "createChannel(CHANNEL_NAME)");
+    assertFileContains(JAVA_DIR + "GrpcConsumerAdapter.java", "public class GrpcConsumerAdapter");
+    assertFileContains(JAVA_DIR + "config/GrpcClientConfig.java", "createChannel(CHANNEL_NAME)");
   }
 
-  @Test
-  void shouldAddGrpcClientConfigToProperties() throws IOException, CleanException {
-    // Arrange
-    task.setType("GRPC");
-
+  @ParameterizedTest
+  @EnumSource(
+      value = ProjectType.class,
+      names = {"IMPERATIVE", "REACTIVE"})
+  void shouldAddGrpcClientConfigToProperties(ProjectType type) throws IOException, CleanException {
     // Act
-    task.execute();
+    generateGrpcAdapter(type);
 
     // Assert
     assertFileContains(
@@ -139,22 +124,58 @@ class DrivenAdapterGrpcTest {
   }
 
   @Test
-  void shouldFailOnReactiveProjects() throws IOException, CleanException {
-    // Arrange
+  void shouldGenerateBlockingAdapterForImperativeProjects() throws IOException, CleanException {
+    // Act
+    generateGrpcAdapter(ProjectType.IMPERATIVE);
+
+    // Assert
+    assertFileContains(
+        JAVA_DIR + "GrpcConsumerAdapter.java",
+        "CustomServiceGrpc.CustomServiceBlockingStub",
+        "public String getById(String id)");
+    assertFileContains(JAVA_DIR + "config/GrpcClientConfig.java", "newBlockingStub(");
+    assertFalse(
+        Files.readString(Path.of(MODULE_DIR + "build.gradle")).contains("io.projectreactor"),
+        "Imperative gRPC consumer must not depend on Reactor");
+  }
+
+  @Test
+  void shouldGenerateNonBlockingAdapterForReactiveProjects() throws IOException, CleanException {
+    // Act
+    generateGrpcAdapter(ProjectType.REACTIVE);
+
+    // Assert
+    assertFileContains(
+        JAVA_DIR + "GrpcConsumerAdapter.java",
+        "CustomServiceGrpc.CustomServiceStub",
+        "public Mono<String> getById(String id)",
+        "ClientResponseObserver");
+    assertFileContains(JAVA_DIR + "config/GrpcClientConfig.java", "newStub(");
+    assertFileContains(
+        MODULE_DIR + "build.gradle",
+        "io.projectreactor:reactor-core",
+        "io.projectreactor:reactor-test");
+    assertFileContains(
+        MODULE_DIR + "src/test/java/co/com/bancolombia/grpc/consumer/GrpcConsumerAdapterTest.java",
+        "StepVerifier");
+  }
+
+  private void generateGrpcAdapter(ProjectType type) throws IOException, CleanException {
     deleteStructure(Path.of(TEST_DIR));
     Project project = setupProject(DrivenAdapterGrpcTest.class, GenerateStructureTask.class);
+
     GenerateStructureTask taskStructure = getTask(project, GenerateStructureTask.class);
-    taskStructure.setType(GenerateStructureTask.ProjectType.REACTIVE);
+    taskStructure.setType(type);
     taskStructure.execute();
+
     ProjectBuilder.builder()
         .withName("app-service")
         .withProjectDir(new File(TEST_DIR + "/applications/app-service"))
         .withParent(project)
         .build();
-    GenerateDrivenAdapterTask reactiveTask = createTask(project, GenerateDrivenAdapterTask.class);
-    reactiveTask.setType("GRPC");
 
-    // Act & Assert
-    assertThrows(ValidationException.class, reactiveTask::execute);
+    GenerateDrivenAdapterTask task = createTask(project, GenerateDrivenAdapterTask.class);
+    task.setType("GRPC");
+    task.execute();
   }
 }
