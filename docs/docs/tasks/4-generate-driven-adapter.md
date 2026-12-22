@@ -121,15 +121,27 @@ spring:
             deadline: ${GRPC_CLIENT_DEADLINE:5s}
 ```
 
-The default deadline makes every call on the channel fail with `DEADLINE_EXCEEDED` instead of blocking the calling
-thread forever when the server never answers. Override it with the `GRPC_CLIENT_DEADLINE` environment variable, or per
+The default deadline makes every call on the channel fail with `DEADLINE_EXCEEDED` instead of waiting forever when the
+server never answers (in imperative projects, that would block the calling thread). It applies to both the blocking
+and the asynchronous stub. Override it with the `GRPC_CLIENT_DEADLINE` environment variable, or per
 call with `customServiceStub.withDeadlineAfter(...)` inside the adapter method. Don't set it on the stub bean: that
 deadline is computed once when the bean is created, so every call after it expires would fail.
 
-:::note[Imperative projects only]
-The gRPC driven adapter is only available for imperative projects, because it uses a blocking stub. Running it in a
-reactive project fails with `This module is only available for imperative projects`.
-:::
+### Imperative and Reactive Projects
+
+The same command works for both project types. The variant is chosen from the project type set when the project was
+created (`reactive` in `gradle.properties`, from `gradle ca --type`), and the generated module keeps the same file names
+and structure:
+
+| | Imperative (`reactive=false`) | Reactive (`reactive=true`) |
+|---|---|---|
+| Stub | `CustomServiceBlockingStub` (`newBlockingStub`) | `CustomServiceStub` (`newStub`, asynchronous) |
+| Adapter method | `String getById(String id)` | `Mono<String> getById(String id)` |
+| Extra dependencies | - | `reactor-core`, `reactor-test` |
+| Generated test | Mockito + JUnit assertions | Mockito + `StepVerifier` |
+
+In reactive projects the call never blocks a thread: it starts on subscription, the response is emitted from a gRPC
+thread, and cancelling the subscription cancels the gRPC call.
 
 ### Dependencies
 
@@ -140,6 +152,7 @@ The generated module includes:
 | `spring-boot-starter-grpc-client` | Official Spring Boot integration for gRPC client |
 | `spring-boot-starter-grpc-client-test` | Spring gRPC client testing utilities |
 | `protobuf-gradle-plugin` | Gradle plugin for proto compilation |
+| `reactor-core`, `reactor-test` | Reactive projects only: `Mono` support and `StepVerifier` |
 
 ### Proto File
 
@@ -240,6 +253,60 @@ public class GrpcConsumerAdapter implements ExampleGateway {
 }
 ```
 
+In reactive projects the gateway returns `Mono<String>` and the adapter wraps the asynchronous stub:
+
+```java
+public interface ExampleGateway {
+    Mono<String> getById(String id);
+}
+```
+
+```java
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class GrpcConsumerAdapter implements ExampleGateway {
+
+    private final CustomServiceGrpc.CustomServiceStub customServiceStub;
+
+    @Override
+    public Mono<String> getById(String id) {
+        Request request = Request.newBuilder()
+                .setId(id)
+                .build();
+        return Mono.<Response>create(sink -> customServiceStub.getById(request,
+                        new ClientResponseObserver<Request, Response>() {
+                            @Override
+                            public void beforeStart(ClientCallStreamObserver<Request> requestStream) {
+                                // Cancel the gRPC call when the subscriber cancels
+                                sink.onCancel(() -> requestStream.cancel("Cancelled by subscriber", null));
+                            }
+
+                            @Override
+                            public void onNext(Response response) {
+                                sink.success(response);
+                            }
+
+                            @Override
+                            public void onError(Throwable error) {
+                                sink.error(error);
+                            }
+
+                            @Override
+                            public void onCompleted() {
+                                sink.success();
+                            }
+                        }))
+                .doOnSubscribe(subscription -> log.debug("Calling gRPC service with id: {}", id))
+                .map(Response::getMessage)
+                .onErrorMap(StatusRuntimeException.class, e -> {
+                    log.error("gRPC call failed with status: {}", e.getStatus().getCode());
+                    return new IllegalStateException("Failed to call gRPC service", e);
+                });
+    }
+}
+```
+
 ### Configuration Options
 
 The gRPC client can be configured with additional options in `application.yaml`:
@@ -298,6 +365,29 @@ class GrpcConsumerAdapterTest {
         assertEquals("Success response", result);
         verify(customServiceStub).getById(any(Request.class));
     }
+}
+```
+
+In reactive projects the test mocks the asynchronous stub, answers through the `StreamObserver` and checks the result
+with `StepVerifier`. It also covers the error case and that cancelling the subscription cancels the gRPC call:
+
+```java
+@Test
+void shouldCallGrpcServiceSuccessfully() {
+    Response mockResponse = Response.newBuilder()
+            .setId("test-id")
+            .setMessage("Success response")
+            .build();
+    doAnswer(invocation -> {
+        StreamObserver<Response> observer = invocation.getArgument(1);
+        observer.onNext(mockResponse);
+        observer.onCompleted();
+        return null;
+    }).when(customServiceStub).getById(any(Request.class), any());
+
+    StepVerifier.create(grpcConsumerAdapter.getById("test-id"))
+            .expectNext("Success response")
+            .verifyComplete();
 }
 ```
 
